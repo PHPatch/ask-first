@@ -11,6 +11,7 @@ cp -R hosting/app hosting/pages hosting/package.json hosting/next.config.mjs "$o
 [ -f hosting/package-lock.json ] && cp hosting/package-lock.json "$out/"
 cp -R "$site" "$out/public"
 { grep -rl "http://localhost:8081" "$out/public" --include=*.json --include=*.hocon --include=*.html --include=*.js --exclude-dir=runtime || true; } | xargs -r sed -i "s#http://localhost:8081#$desk#g"
+mv "$out/public/index.html" "$out/start.html" # The start page is a route; a file with the same name would collide with it.
 cat > "$out/amplify.jsonc" <<J
 {
   "name": "$name",

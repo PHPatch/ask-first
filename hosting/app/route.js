@@ -2,5 +2,5 @@
 import { readFileSync } from "node:fs";
 export const dynamic = "force-static";
 export function GET() {
-  return new Response(readFileSync("public/index.html", "utf8"), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  return new Response(readFileSync("start.html", "utf8"), { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
