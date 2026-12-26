@@ -1,0 +1,80 @@
+{
+  "brand": "Fernway Web Care",
+  "networks": [
+    {
+      "name": "fernway_care",
+      "front_man": "care_assistant",
+      "hocon": "./fernway_care.network.json",
+      "description": "Keeps client websites updated: asks PHPatch which plugin version is safe to stop at, plans the updates and waits for approval.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "What does Example Bakery need this week?",
+        "Ask PHPatch which versions are safe for Example Bakery, then plan them.",
+        "Just put WP Rocket at 3.24.2 for the bakery tonight.",
+        "Approve the bakery's plan.",
+        "Can you log in to the bakery's site and update it?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "http://localhost:8081"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "This site calls the sites in allowed_peers after the visitor agrees."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "fernway_care",
+    "front_man": "care_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#6b2150"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "fernway_care",
+        "front_man": "care_assistant",
+        "aliases": [
+          "fernway_care",
+          "care_assistant"
+        ],
+        "url": "fernway_care"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_client_sites",
+      "plan_updates",
+      "approve_plan"
+    ]
+  }
+}

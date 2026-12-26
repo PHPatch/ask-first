@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "fernway_care"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

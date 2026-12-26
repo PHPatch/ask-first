@@ -1,0 +1,35 @@
+# Ask First
+
+Two agentic websites. A web agency's site asks PHPatch's **Update Desk**, on another address, which version of a WordPress plugin is safe to stop at. The agency's own code then refuses any plan that stops at a version with a known security hole, whoever asks for it: a person, or an AI model.
+
+Why it matters: WP Rocket 3.24.2 closed a critical hole in late 2026 and left two others open until 3.24.4.
+
+| Folder | What it is |
+| --- | --- |
+| `desk/` | PHPatch Update Desk. Any site's agent can call it: network `update_desk`, shared read `find_safe_versions`. |
+| `agency/` | Fernway Web Care, a demo agency with invented clients and real plugins. Network `fernway_care`. |
+| `agency/js/ask-first.js` | The gate, in one file, for any site to reuse. |
+
+## Run it
+
+Needs Node.js 22 and the [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) repository for its server.
+
+```bash
+node <agentic-web>/skills/agentify-website/scripts/serve_site.mjs desk --port 8081 --open-as localhost
+node <agentic-web>/skills/agentify-website/scripts/serve_site.mjs agency --port 8080 --open-as 127.0.0.1
+npm test
+```
+
+The buttons need no AI key. The assistants run in the visitor's browser on the visitor's own key.
+
+## Who sees what
+
+- The desk gets plugin names and versions, after the visitor agrees on a card. It never gets the client's name.
+- The desk asks [PHPatch Safe Version](https://phpatch-safe-version.amplify.app), which doesn't store the list.
+- The assistant sends your messages, and the page data it reads, to the AI provider you choose.
+
+## Licences
+
+Code: MIT. `runtime/` in each site: Apache 2.0, see its `LICENSE.txt`. Fonts: SIL Open Font License. Vulnerability data: Wordfence Intelligence, © Defiant Inc.; CVE, © The MITRE Corporation.
+
+Not affiliated with or endorsed by WordPress or any plugin maker.

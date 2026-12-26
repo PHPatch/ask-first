@@ -1,0 +1,131 @@
+@font-face { font-family: Schibsted; src: url(fonts/schibsted-grotesk-latin-wght-normal.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+:root { --ink: #14210e; --soft: #55614e; --green: #1c4a0c; --go: #2f6b12; --leaf: #e3f1d3; --amber: #f2a541; --rust: #8a3b00; --line: #ccd8bf; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 400 17px/1.55 Schibsted, system-ui, sans-serif; color: var(--ink); background: #fff; }
+header { display: flex; gap: 12px; align-items: center; padding: 18px 20px; max-width: 1080px; margin: 0 auto; font-weight: 700; }
+header p { margin: 0; }
+main, footer { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.06; letter-spacing: -.02em; font-weight: 800; max-width: 17ch; margin: 28px 0 16px; }
+h2 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 8px; }
+h3 { margin: 0; font-size: 1.1rem; }
+p { margin: 0 0 10px; max-width: 65ch; }
+.lead { font-size: 1.2rem; }
+.soft, .assistant-note { color: var(--soft); font-size: .95rem; }
+a { color: var(--go); }
+.work { display: grid; grid-template-columns: minmax(280px, 5fr) 7fr; gap: 32px; background: var(--leaf); margin: 28px -20px 0; padding: 28px 20px; border-radius: 6px; }
+label { display: block; font-weight: 700; margin-bottom: 6px; }
+textarea { width: 100%; font: inherit; padding: 12px; border: 2px solid var(--green); border-radius: 4px; background: #fff; color: inherit; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+button { font: inherit; font-weight: 700; padding: 10px 18px; border-radius: 4px; border: 2px solid var(--green); background: var(--green); color: #fff; cursor: pointer; }
+button.plain { background: transparent; color: var(--green); }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+#answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; align-content: start; }
+#answers:empty::before { content: "Answers show here."; color: var(--soft); }
+#answers > li { background: #fff; padding: 16px 18px; border-left: 6px solid var(--go); }
+#answers > li.update, #answers > li.no_fix, #answers > li.removed, #answers > li.not_checked { border-color: var(--amber); }
+.go { font-weight: 800; font-size: 1.25rem; color: var(--go); margin: 6px 0 2px; }
+.trap { color: var(--rust); font-weight: 600; }
+.stairs { list-style: none; display: flex; align-items: flex-end; padding: 0; margin: 14px 0; max-width: 420px; }
+.stairs li { flex: 1; font-size: .88rem; font-weight: 600; }
+.stairs .bar { display: block; background: var(--amber); margin: 3px 0; }
+.stairs .done .bar { background: var(--go); }
+.assistant, .join { margin-top: 56px; }
+pre { background: var(--green); color: #fff; padding: 14px 16px; border-radius: 4px; overflow-x: auto; font-size: .95rem; }
+footer { margin-top: 56px; padding-top: 20px; padding-bottom: 40px; border-top: 1px solid var(--line); color: var(--soft); font-size: .9rem; }
+footer a { margin-right: 16px; }
+@media (max-width: 760px) { .work, .assistant-panels { grid-template-columns: 1fr !important; } }
+/* Assistant layout. Append to the site's stylesheet and set the colors to the site's palette. */
+
+
+/* The runtime reads these variables for its chat, settings and agent panels.
+   The chat background below also uses --ns-bg. White text sits on --ns-primary (the
+   visitor's messages, Send, and the chat form and settings buttons) and on --ns-accent
+   (Send while a turn is steered), so give both at least 4.5:1 contrast with white.
+   --ns-accent also underlines the chat header. */
+#agent-app {
+  --ns-font: Schibsted, system-ui, sans-serif;
+  --ns-bg: #ffffff;
+  --ns-fg: #1f2328;
+  --ns-primary: #1c4a0c;
+  --ns-accent: #2f6b12;
+  --ns-border: #ccd8bf;
+  --ns-panelbg: #ffffff;
+  --ns-msgbg: #eef6e5;
+  --ns-muted: #59636e;
+}
+
+.assistant-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* Set the height once the runtime has mounted the chat, so a failed load leaves no
+   empty box. */
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 540px; }
+/* The runtime gives the chat no background of its own. Keep --ns-msgbg different from
+   --ns-bg, or bot replies lose their bubble. */
+#agent-app .ns-chat { background: var(--ns-bg); }
+
+/* Site-wide form rules often stretch the runtime's own controls. Undo them here. */
+#agent-app input[type="checkbox"],
+#agent-app input[type="radio"] { width: auto; }
+#agent-app .ns-header { flex-wrap: wrap; }
+/* Site label rules add margins and bold text, and the inputs inside the labels inherit
+   the weight. */
+#agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; }
+/* Chat forms label radio groups with a legend, so site legend fonts would reach them. */
+#agent-app .ns-w-label { font-family: inherit; }
+/* Site label rules add margins to chat form fields and make their options bold. */
+#agent-app .ns-widget label { margin: 0; }
+#agent-app .ns-w-radio label,
+#agent-app .ns-w-multi label,
+#agent-app .ns-w-toggle { font-weight: 400; }
+/* The runtime sizes radio and multi-choice options but not the checkbox label. */
+#agent-app .ns-w-toggle { font-size: 13px; }
+/* The runtime spaces its buttons with gap. A site's button margin pushes Send below the input. */
+#agent-app button { margin: 0; }
+/* Chat choices are buttons with a light background. A site's button color can hide their
+   titles. */
+#agent-app .ns-w-choice { color: var(--ns-fg); }
+/* A site's button:hover background also reaches the runtime's plain buttons, behind
+   their dark text. Keep the runtime's own backgrounds. */
+#agent-app .ns-devtoggle:not(.on):hover,
+#agent-app .ns-modal-close:hover { background: transparent; }
+#agent-app .ns-w-choice:disabled:hover { background: #fafbfc; }
+/* The runtime's message rule hides the partner consent card's own background, and its
+   Decline label then has too little contrast. */
+#agent-app .ns-consent { background: #fffbeb; }
+/* While a consent card waits, the status line above it already says "Contacting", though
+   nothing has been sent. Hide it until the visitor answers. */
+#agent-app .ns-msgs:has(.ns-consent-actions) > .ns-turn-status { display: none; }
+/* Long links in a reply would run out of the bubble on a phone. "anywhere" would also
+   let the consent card's buttons shrink and split their labels. */
+#agent-app .ns-msg { overflow-wrap: break-word; }
+/* On a phone the consent card is too narrow for its three buttons in one row, and
+   "Always allow" breaks onto two lines. Keep each label whole and wrap the row. */
+#agent-app .ns-consent-actions { flex-wrap: wrap; }
+#agent-app .ns-consent-actions button { white-space: nowrap; }
+
+/* site.js and the runtime add their confirmation dialogs to <body>, outside #agent-app.
+   Site h2 rules reach the heading, and the two buttons touch. A right margin keeps
+   wrapped buttons lined up on the left. */
+body > dialog h2 { margin: 0 0 12px; font: 700 1.25em system-ui, sans-serif; }
+body > dialog button { margin-right: 8px; }
+/* site.js's dialog: the details in two columns, and a plain decline button, so the two
+   choices do not look the same. */
+.assistant-review { max-width: 640px; width: 85%; max-height: 85vh; overflow: auto; border: 1px solid #888; border-radius: 12px; padding: 24px; font: 16px system-ui, sans-serif; }
+.assistant-review dl { display: grid; grid-template-columns: fit-content(40%) 1fr; gap: 4px 16px; margin: 12px 0; }
+.assistant-review dt { font-weight: 600; }
+.assistant-review dd { margin: 0; overflow-wrap: anywhere; }
+.assistant-review details { margin: 12px 0; }
+.assistant-review pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-review .assistant-decline { background: transparent; color: inherit; border: 1px solid currentColor; }
+
+@media (max-width: 760px) {
+  .assistant-panels { grid-template-columns: 1fr; }
+  /* On a phone, each detail goes under its label, so an email is not split. */
+  .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
+  .assistant-review dd { margin-bottom: 8px; }
+}

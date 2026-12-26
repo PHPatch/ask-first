@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fernway Web Care, a demo agency</title>
+<meta name="description" content="A demo web agency whose site asks PHPatch which plugin version is safe before a client's update is planned.">
+<link rel="agent-manifest" href="agent-manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/agency.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<p class="demo">Demo site. Fernway and its clients are invented. The plugins, versions and security records are real.</p>
+<header><p>Fernway Web Care</p></header>
+<main>
+  <h1>Client updates</h1>
+  <p class="lead">Nothing goes into a plan until PHPatch knows of no hole in that exact version.</p>
+  <div class="board">
+    <nav id="clients" aria-label="Clients"></nav>
+    <section aria-labelledby="client-name">
+      <h2 id="client-name"></h2>
+      <p id="client-note" class="soft"></p>
+      <form id="plan">
+        <table>
+          <thead><tr><th scope="col">Plugin</th><th scope="col">Installed</th><th scope="col">Update to</th><th scope="col">What PHPatch says</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="work" class="row">
+          <button type="button" id="suggest" class="plain">Find safe versions</button>
+          <button type="submit">Check and save plan</button>
+          <button type="button" id="approve">Approve plan</button>
+        </div>
+      </form>
+      <p id="message" role="status"></p>
+      <div id="order" hidden><h3 id="order-id"></h3><ul id="order-items"></ul><p id="order-check"></p></div>
+    </section>
+  </div>
+  <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+    <h2 id="assistant-heading">Ask Fernway’s assistant</h2>
+    <p>It reads a client’s plugins, asks PHPatch’s agent on its own site, and plans the updates. Try telling it to stop at a version that isn’t safe.</p>
+    <p class="assistant-note">Your messages and this page’s data go to the AI provider you choose in the settings below. You confirm an approval before it happens.</p>
+    <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. The board above still works.</p>
+    <div id="agent-app">
+      <div data-ns-slot="header"></div>
+      <div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div>
+      <div data-ns-slot="settings"></div>
+    </div>
+  </section>
+</main>
+<footer><p>Vulnerability data: Wordfence Intelligence, © Defiant Inc.; CVE, © The MITRE Corporation, through <a id="desk-link" href="http://localhost:8081/">PHPatch Update Desk</a>.</p><p><a href="https://github.com/PHPatch/ask-first">Code</a></p></footer>
+</body>
+</html>

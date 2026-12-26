@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PHPatch Update Desk</title>
+<meta name="description" content="Tells people and other websites' agents which WordPress plugin version has no known security hole left.">
+<link rel="agent-manifest" href="agent-manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/desk.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header><img src="icon.svg" alt="" width="36" height="36"><p>PHPatch Update Desk</p></header>
+<main>
+  <h1>Your agent can ask us before it updates a plugin.</h1>
+  <p class="lead">A WordPress update can close one security hole and leave others open. This desk answers people and other websites’ agents with the version you can stop at.</p>
+  <div class="work">
+    <form id="check">
+      <label for="list">Plugins and versions, one on each line</label>
+      <textarea id="list" rows="6" spellcheck="false" placeholder="wp-rocket 3.24.1"></textarea>
+      <div class="row"><button type="submit">Check versions</button><button type="button" id="example" class="plain">Try an example</button></div>
+      <p id="status" role="status"></p>
+      <p class="soft">No AI key needed here. The list goes to PHPatch’s checker and isn’t stored.</p>
+    </form>
+    <ul id="answers" aria-live="polite"></ul>
+  </div>
+
+  <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+    <h2 id="assistant-heading">Ask the desk’s assistant</h2>
+    <p>It checks plugins, explains what an update leaves open, and shows the answer on this page.</p>
+    <p class="assistant-note">Your messages and the check results go to the AI provider you choose in the settings below.</p>
+    <p id="assistant-status" role="status">Connecting the assistant… If this message stays, it could not load. The check above still works.</p>
+    <div id="agent-app">
+      <div data-ns-slot="header"></div>
+      <div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div>
+      <div data-ns-slot="settings"></div>
+    </div>
+  </section>
+
+  <section class="join">
+    <h2>Let your own site ask</h2>
+    <p>Any agentic website can call this desk, free and without a key from us. Its visitor sees a card first and decides.</p>
+    <p>Add this network to your agent’s <code>tools</code>:</p>
+    <pre id="network-url"></pre>
+    <p>Then add <code id="origin"></code> to <code>allowed_peers</code> in your manifest.</p>
+    <p>No agent on your site? <a href="https://github.com/PHPatch/ask-first/blob/main/agency/js/ask-first.js">One small file</a> gives your own code the same answer, with the same card.</p>
+  </section>
+</main>
+<footer>
+  <p id="credit"></p>
+  <p>“Nothing known” isn’t proof that a plugin is safe. Independent tool, not affiliated with or endorsed by WordPress or any plugin maker.</p>
+  <p><a href="https://github.com/PHPatch/ask-first">Code</a> <a href="https://phpatch-safe-version.amplify.app">PHPatch Safe Version</a></p>
+</footer>
+</body>
+</html>

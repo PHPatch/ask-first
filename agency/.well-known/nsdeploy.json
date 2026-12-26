@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "fernway_care",
+      "front_man": "care_assistant",
+      "aliases": [
+        "fernway_care",
+        "care_assistant"
+      ],
+      "url": "fernway_care"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

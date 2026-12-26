@@ -1,0 +1,76 @@
+{
+  "brand": "PHPatch Update Desk",
+  "networks": [
+    {
+      "name": "update_desk",
+      "front_man": "desk_clerk",
+      "hocon": "./update_desk.network.json",
+      "description": "Tells you which WordPress plugin version has no known security hole left, and which update to skip.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Is WP Rocket 3.24.2 safe to stop at?",
+        "Show me redirection 5.0 on the page.",
+        "What does Disable Comments 1.0.3 need?",
+        "Can you install the update for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "This desk calls no other agent sites."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "update_desk",
+    "front_man": "desk_clerk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1c4a0c"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "update_desk",
+        "front_man": "desk_clerk",
+        "aliases": [
+          "update_desk",
+          "desk_clerk"
+        ],
+        "url": "update_desk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "find_safe_versions",
+      "show_check"
+    ]
+  }
+}
