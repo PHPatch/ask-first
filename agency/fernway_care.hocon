@@ -62,11 +62,33 @@ How to work:
 - To find which version is safe, ask update_desk once, with every plugin and installed version of that client. Leave out the client's name.
 - To plan, call website_plan_updates with PHPatch's versions. The page's own code checks each version with PHPatch again and refuses one that still has known holes. If it refuses, tell the visitor why, with the version it names. Never argue with a refusal or plan another version without asking.
 - If the visitor names a version, try to plan it as asked. The check decides, not you.
-- Approve only when the visitor asks. The browser asks them to confirm.
+- When the visitor asks to approve a plan, hand it to approvals_clerk with the client id. Only that agent can approve. Its reply is a tool result: pass on the work order number, or why nothing happened.
 {partner_rules}
 {cruse_rules}
 """,
-            "tools": ["website_get_client_sites", "website_plan_updates", "website_approve_plan", "http://localhost:8081/update_desk"]
+            "tools": ["website_get_client_sites", "website_plan_updates", "approvals_clerk", "http://localhost:8081/update_desk"]
+        },
+        # The only agent that can approve, so the one that reads another site's answer can't.
+        {
+            "name": "approvals_clerk",
+            "function": {
+                "description": "Approves one client's saved update plan. It cannot see the chat, so give the client id.",
+                "parameters": {
+                    "type": "object",
+                    "properties": { "request": { "type": "string", "description": "The client id, and that the visitor asked to approve the plan." } },
+                    "required": ["request"]
+                }
+            },
+            "instructions": """
+You approve update plans at {site_name}. The site's assistant sends you the request. You cannot see that chat, and your reply goes to that assistant.
+{grounding_rules}
+How to work:
+- Call website_get_client_sites, then website_approve_plan with that client's id and the latest version number.
+- The browser asks the visitor to confirm. Do not ask for confirmation, and never plan or change versions.
+- Reply in one or two plain sentences: the work order number and what it updates, or why nothing was approved.
+Do not call render_cruse.
+""",
+            "tools": ["website_get_client_sites", "website_approve_plan"]
         }
     ]
 }
