@@ -7,7 +7,7 @@ site=$1 out=$2
 case $site in desk) name=phpatch-update-desk ;; agency) name=fernway-web-care ;; *) echo "desk or agency?"; exit 2 ;; esac
 desk=${DESK_URL:-https://phpatch-update-desk.amplify.app}
 rm -rf "$out" && mkdir -p "$out"
-cp -R hosting/pages hosting/package.json hosting/next.config.mjs "$out/"
+cp -R hosting/app hosting/pages hosting/package.json hosting/next.config.mjs "$out/"
 [ -f hosting/package-lock.json ] && cp hosting/package-lock.json "$out/"
 cp -R "$site" "$out/public"
 { grep -rl "http://localhost:8081" "$out/public" --include=*.json --include=*.hocon --include=*.html --include=*.js --exclude-dir=runtime || true; } | xargs -r sed -i "s#http://localhost:8081#$desk#g"
