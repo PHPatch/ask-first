@@ -10,7 +10,7 @@ rm -rf "$out" && mkdir -p "$out"
 cp -R hosting/pages hosting/package.json hosting/next.config.mjs "$out/"
 [ -f hosting/package-lock.json ] && cp hosting/package-lock.json "$out/"
 cp -R "$site" "$out/public"
-grep -rl "http://localhost:8081" "$out/public" --include=*.json --include=*.hocon --include=*.html --include=*.js --exclude-dir=runtime | xargs -r sed -i "s#http://localhost:8081#$desk#g"
+{ grep -rl "http://localhost:8081" "$out/public" --include=*.json --include=*.hocon --include=*.html --include=*.js --exclude-dir=runtime || true; } | xargs -r sed -i "s#http://localhost:8081#$desk#g"
 cat > "$out/amplify.jsonc" <<J
 {
   "name": "$name",
