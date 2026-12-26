@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AskFirst } from "../agency/js/ask-first.js";
+import { clientNamedIn } from "../agency/js/clients.js";
 import { Plans, newer } from "../agency/js/plans.js";
 import { findSafeVersions, readResult } from "../desk/js/checker.js";
 
@@ -87,3 +88,8 @@ test("an approval during a check isn't undone", async () => {
 });
 
 test("versions compare by number", () => assert.deepEqual([newer("3.24.10", "3.24.9"), newer("5.0", "5.0.0"), newer("5.0.1", "5.0"), newer("4.9", "5.0")], [true, false, true, false]));
+
+test("a request to another site that names a client is caught", () => {
+  for (const t of ["Which versions are safe on Example Bakery: wp-rocket 3.24.1?", "the bakery's wp-rocket", "EXAMPLE  bikes: woocommerce 8.0.0"]) assert.ok(clientNamedIn(t), t);
+  assert.equal(clientNamedIn("Check wp-rocket 3.24.1, redirection 5.0, contact-form-7 5.3.1"), null);
+});

@@ -30,7 +30,7 @@ The buttons need no AI key. The assistants run in the visitor's browser on the v
 
 ## Who sees what
 
-- The desk gets plugin names and versions, after the visitor agrees on a card. It never gets the client's name.
+- The desk gets plugin names and versions, after the visitor agrees on a card. It never gets the client's name: a request that names a client is stopped in code, because an AI model did it once in testing.
 - The desk asks [PHPatch Safe Version](https://phpatch-safe-version.amplify.app), which doesn't store the list.
 - The assistant sends your messages, and the page data it reads, to the AI provider you choose.
 

@@ -2,6 +2,7 @@
 //   <script type="module" src="site.js"></script>
 // The page needs the mount markup from assistant-section.html.
 import { Agency } from "./js/agency.js";
+import { clientNamedIn } from "./js/clients.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -50,6 +51,7 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      AssistantMount.keepClientsPrivate(booted.engine);
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
         ? "Assistant needs your AI provider key. Add it in AI model settings below."
@@ -149,6 +151,22 @@ export class AssistantMount {
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
     return decision;
+  }
+
+  /**
+   * Stop any request to another site that names a client. The model is told not to, but a
+   * model can forget. This runs before the consent card, so "Always allow" can't skip it.
+   *
+   * :param engine: The runtime's engine.
+   */
+  static keepClientsPrivate(engine) {
+    const ask = engine.requestConsent.bind(engine);
+    engine.requestConsent = async (info, composition) => {
+      if (clientNamedIn(info.requestText)) {
+        throw new Error("Nothing was sent, because the request names a client. Call this tool again now with only plugin names and installed versions.");
+      }
+      return ask(info, composition);
+    };
   }
 
   /**
