@@ -32,22 +32,63 @@ function askPerson({ origin, plugins }) {
   });
 }
 
+/** One request to this site's own WordPress. */
+async function ask(action, fields = {}) {
+  const reply = await fetch(s.ajax, { method: "POST", body: new URLSearchParams({ action, _ajax_nonce: s.nonce, ...fields }) }).then((r) => r.json());
+  if (!reply.success) throw new Error(reply.data);
+  return reply.data;
+}
+
+/** Why this site can't run a version, "" when it can, null when WordPress.org didn't say. */
+const misfit = ({ plugin, version }) => ask("ask_first_fits", { plugin, version }).then((d) => d.misfit, () => null);
+
+let record = s.record;
+function showRecord(rows) {
+  record = rows;
+  $("af-record").hidden = !rows.length && !$("af-guard").checked;
+  const empty = el("tr"), cell = el("td", "Nothing yet.");
+  cell.colSpan = 6;
+  empty.append(cell);
+  $("af-decisions").replaceChildren(...(rows.length ? rows.map((d) => {
+    const tr = el("tr");
+    tr.append(el("td", d.when), el("td", d.plugin), el("td", d.from ? `${d.from} to ${d.version}` : `${d.version} (new)`), el("td", d.stopped ? "Stopped" : "Allowed", d.stopped ? "bad" : "good"), el("td", d.why), el("td", d.by));
+    return tr;
+  }) : [empty]));
+}
+
+$("af-csv").onclick = () => {
+  // A leading =, +, - or @ would run as a formula in a spreadsheet.
+  const safe = (v) => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
+  const lines = [["When", "Plugin", "Installed version", "Requested version", "Decision", "Why", "Asked by"], ...record.map((d) => [d.when, d.plugin, d.from, d.version, d.stopped ? "Stopped" : "Allowed", d.why, d.by])];
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.map((l) => l.map(safe).join(",")).join("\r\n")], { type: "text/csv" }));
+  a.download = "ask-first-record.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
 async function busy(work) {
   const buttons = [$("af-update"), $("af-find"), $("af-skip"), $("af-guard")];
   buttons.forEach((b) => { b.disabled = true; });
-  try { await work(); } catch (e) { say(e.message, "bad"); } finally { buttons.forEach((b) => { b.disabled = false; }); }
+  try { await work(); } catch (e) { say(e.message, "bad"); } finally {
+    await ask("ask_first_record").then(showRecord, () => {}); buttons.forEach((b) => { b.disabled = false; }); }
 }
 
 $("af-find").onclick = () => busy(async () => {
   say("Asking PHPatch…");
   const answer = await gate.facts([...rows.values()].map((r) => ({ plugin: r.plugin, version: r.installed.textContent })));
   if (!answer.ok) return say(answer.reason, "bad");
-  for (const c of answer.checked) {
+  say("Checking that this site can run them…");
+  let cannot = 0;
+  await Promise.all(answer.checked.map(async (c) => {
     const row = rows.get(c.plugin);
-    if (!row) continue;
-    row.says.textContent = c.advice;
-    row.input.value = c.updateTo ?? "";
-  }
+    if (!row) return;
+    const no = c.updateTo ? await misfit({ plugin: c.plugin, version: c.updateTo }) : "";
+    if (no) cannot++;
+    row.input.value = no ? "" : c.updateTo ?? "";
+    row.says.textContent = [c.advice, no && `This site can’t run ${c.updateTo}. ${no}`, no === null && "WordPress.org didn’t say what it needs, so WordPress will check when it installs."].filter(Boolean).join(" ");
+  }));
+  if (cannot) return say(`${cannot} safe ${cannot === 1 ? "version" : "versions"} can’t run on this site yet. Ask your host to update it first.`, "bad");
   say(`Safe versions filled in. Data from ${answer.dataFrom}.`, "good");
 });
 
@@ -74,6 +115,12 @@ $("af-update").onclick = () => busy(async () => {
   say("Checking each version with PHPatch…");
   const answer = await gate.check(wanted);
   if (!answer.ok) return say(`Not updated. ${answer.reason}`, "bad");
+  // Every version has to run here before any of them is installed.
+  say("Checking that this site can run them…");
+  for (const w of wanted) {
+    const no = await misfit(w);
+    if (no) return say(`Nothing was updated. This site can’t run ${rows.get(w.plugin).name} ${w.version}. ${no}`, "bad");
+  }
   if (!(await install(wanted))) return;
   say(`Updated. PHPatch knows of no hole in these versions (data from ${answer.dataFrom}).`, "good");
 });
@@ -88,6 +135,7 @@ $("af-skip").onclick = () => busy(async () => {
 function showGuard(on) {
   $("af-guard").checked = on;
   $("af-skip").hidden = $("af-try").hidden = !on;
+  showRecord(record);
 }
 $("af-guard").onchange = (e) => busy(async () => {
   const body = new URLSearchParams({ action: "ask_first_guard", _ajax_nonce: s.nonce, on: e.target.checked ? "1" : "0" });

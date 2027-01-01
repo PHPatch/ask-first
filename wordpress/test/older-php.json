@@ -1,0 +1,73 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "meta": {
+    "title": "Ask First on a WordPress with older PHP",
+    "description": "The safe Contact Form 7 needs PHP 8.3. This site runs 8.2, and Ask First says so first.",
+    "author": "PHPatch"
+  },
+  "landingPage": "/wp-admin/admin.php?page=ask-first",
+  "preferredVersions": {
+    "php": "8.2",
+    "wp": "latest"
+  },
+  "features": {
+    "networking": true
+  },
+  "login": true,
+  "steps": [
+    {
+      "step": "setSiteOptions",
+      "options": {
+        "blogname": "Ask First test site",
+        "ask_first_suggest": {
+          "contact-form-7": "5.3.2"
+        },
+        "ask_first_guard": 1
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "url",
+        "url": "https://downloads.wordpress.org/plugin/contact-form-7.5.3.1.zip"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "url",
+        "url": "https://downloads.wordpress.org/plugin/redirection.5.0.zip"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "mkdir",
+      "path": "/wordpress/wp-content/plugins/ask-first"
+    },
+    {
+      "step": "writeFile",
+      "path": "/wordpress/wp-content/plugins/ask-first/ask-first.php",
+      "data": {
+        "resource": "url",
+        "url": "https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/ask-first/ask-first.php"
+      }
+    },
+    {
+      "step": "writeFile",
+      "path": "/wordpress/wp-content/plugins/ask-first/ask-first-admin.js",
+      "data": {
+        "resource": "url",
+        "url": "https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/ask-first/ask-first-admin.js"
+      }
+    },
+    {
+      "step": "activatePlugin",
+      "pluginPath": "ask-first/ask-first.php"
+    }
+  ]
+}
