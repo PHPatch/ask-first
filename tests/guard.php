@@ -38,9 +38,15 @@ $same( true, false !== strpos( $try( new WP_Error( 'x', 'timeout' ) ), 'couldn�
 $same( true, false !== strpos( $try( array( 'body' => '<html>busy</html>' ) ), 'couldn’t reach PHPatch' ), 'an unreadable answer stops the update' );
 $same( false, $try( $says( 'vulnerable', 6, '6.2.5' ), 'https://downloads.wordpress.org/plugin/contact-form-7.5.3.2.zip', array(), 0 ), 'off means off' );
 $same( array(), $GLOBALS['t']['asked'], 'and nothing is sent' );
-$same( false, $try( $says( 'vulnerable', 6, '9' ), 'https://downloads.wordpress.org/plugin/akismet.1.0.zip' ), 'a plugin that is not installed is left alone' );
+$same( true, false !== strpos( $try( $says( 'vulnerable', 6, '9' ), 'https://downloads.wordpress.org/plugin/akismet.1.0.zip' ), 'stopped this' ), 'a new plugin is checked too' );
+$same( true, false !== strpos( $try( $says( 'vulnerable', 2, null ), 'https://downloads.wordpress.org/plugin/akismet.1.0.zip' ), 'know of a better version' ), 'a new plugin with holes is stopped even with no better version' );
+$same( true, false !== strpos( $try( $says( 'vulnerable', 6, '6.2.5' ), 'http://downloads.wordpress.org/plugin/contact-form-7.5.3.2.zip' ), 'stopped this' ), 'the http address is checked too' );
+$same( false, $try( $says( 'vulnerable', 6, '9' ), 'https://example.com/other.zip' ), 'a ZIP from elsewhere that WordPress did not offer is not checked' );
 $same( false, $try( $says( 'vulnerable', 6, '9' ), 'https://downloads.wordpress.org/theme/astra.4.0.zip' ), 'themes are left alone' );
 $GLOBALS['t']['offers'] = (object) array( 'response' => array( 'wp-rocket/wp-rocket.php' => (object) array( 'new_version' => '3.24.2' ) ) );
 $try( $says( 'vulnerable', 2, '3.24.4' ), 'https://example.com/private/rocket.zip?key=secret', array( 'plugin' => 'wp-rocket/wp-rocket.php' ) );
 $same( array( 'wp-rocket 3.24.2' ), $GLOBALS['t']['asked'], 'a paid plugin is checked by its offered version, and its download link is not sent' );
+$GLOBALS['t']['offers']->response['contact-form-7/wp-contact-form-7.php'] = (object) array( 'new_version' => '6.2.7' );
+$same( false, $try( new WP_Error( 'x', 'timeout' ), 'https://downloads.wordpress.org/plugin/contact-form-7.6.2.7.zip' ), 'an outage does not hold back the version WordPress offers' );
+$same( true, false !== strpos( $try( new WP_Error( 'x', 'timeout' ) ), 'couldn’t reach PHPatch' ), 'an outage still stops any other version' );
 echo "$n checks passed\n";

@@ -27,9 +27,19 @@ The desk also answers sites that aren't part of this project: see [a call from a
 It's a demo plugin, and it has two checks:
 
 - **The page** asks the Update Desk through the agentic web bridge, in the administrator's browser.
-- **The guard** runs on the server, inside WordPress's own updater. It covers "update now", bulk and automatic updates, and other code that uses that updater. It stops a version that has a known hole when a better one exists. When there's no better version, it lets the update through. If PHPatch doesn't answer, it stops the update and says so.
+- **The guard** runs on the server, inside WordPress's own updater. It covers a script or AI agent that asks for a specific version, "update now", and bulk and automatic updates.
 
-The guard is off until an administrator turns it on, because the site then sends each updated plugin's name and version to PHPatch Safe Version, where the desk gets its facts. It doesn't check ZIP files uploaded by hand, and anyone who can turn plugins off can turn it off. [This test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/stale-offer.json) shows it behind WordPress's own link: we made the update offer out of date on purpose, so "update now" offers 5.3.2.
+What the guard does:
+
+| What is being installed | What happens |
+|---|---|
+| A version with a known hole, when a better one exists | Stopped |
+| A new plugin with a known hole, when no better version exists | Stopped |
+| An update with a known hole, when no better version exists | Installed, because stopping it would only keep the older version |
+| The version WordPress itself offers, when PHPatch doesn't answer | Installed, so our outage can't hold back a security fix |
+| Any other version, when PHPatch doesn't answer | Stopped, with the reason |
+
+The guard is off until an administrator turns it on, because the site then sends each plugin's name and version to PHPatch Safe Version, where the desk gets its facts. Anyone who can turn plugins off can turn it off. It doesn't check ZIP files from anywhere but WordPress.org, unless WordPress itself offers them as an update. [This test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/stale-offer.json) shows it behind WordPress's own link: we made the update offer out of date on purpose, so "update now" offers 5.3.2.
 
 ## Run it
 
