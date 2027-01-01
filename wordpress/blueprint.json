@@ -2,7 +2,7 @@
   "$schema": "https://playground.wordpress.net/blueprint-schema.json",
   "meta": { "title": "Ask First on a real WordPress", "description": "Two outdated plugins. Try to update to a version that still has known holes.", "author": "PHPatch" },
   "landingPage": "/wp-admin/admin.php?page=ask-first",
-  "preferredVersions": { "php": "8.1", "wp": "latest" },
+  "preferredVersions": { "php": "8.3", "wp": "latest" },
   "features": { "networking": true },
   "login": true,
   "steps": [

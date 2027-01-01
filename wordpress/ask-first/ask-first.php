@@ -102,8 +102,9 @@ add_action(
 		$upgrader = new Plugin_Upgrader( $skin );
 		$done     = $upgrader->install( "https://downloads.wordpress.org/plugin/$slug.$version.zip", array( 'overwrite_package' => true ) );
 		if ( true !== $done ) {
-			$errors = $skin->get_errors();
-			wp_send_json_error( is_wp_error( $done ) ? $done->get_error_message() : ( $errors->get_error_message() ? $errors->get_error_message() : 'WordPress couldn’t install that version.' ), 500 );
+			$error  = is_wp_error( $done ) ? $done : $skin->get_errors();
+			$detail = $error->get_error_data();
+			wp_send_json_error( trim( ( $error->get_error_message() ? $error->get_error_message() : 'WordPress couldn’t install that version.' ) . ' ' . ( is_string( $detail ) ? wp_strip_all_tags( $detail ) : '' ) ), 500 );
 		}
 		if ( $active && ! is_plugin_active( $file ) ) {
 			activate_plugin( $file );
