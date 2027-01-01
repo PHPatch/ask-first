@@ -32,7 +32,15 @@ function ask_first_plugins() {
 add_action(
 	'admin_menu',
 	function () {
-		add_menu_page( 'Ask First', 'Ask First', 'update_plugins', 'ask-first', 'ask_first_page', 'dashicons-shield', 3 );
+		$page = add_menu_page( 'Ask First', 'Ask First', 'update_plugins', 'ask-first', 'ask_first_page', 'dashicons-shield', 3 );
+		// Keep other plugins' setup notices off this one page.
+		add_action(
+			'load-' . $page,
+			function () {
+				remove_all_actions( 'admin_notices' );
+				remove_all_actions( 'all_admin_notices' );
+			}
+		);
 	}
 );
 
