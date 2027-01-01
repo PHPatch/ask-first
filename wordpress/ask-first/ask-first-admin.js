@@ -132,7 +132,7 @@ $("af-update").onclick = () => busy(async () => {
 $("af-skip").onclick = () => busy(async () => {
   const wanted = typed();
   if (!wanted.length) return say("Type a version first.", "bad");
-  if (await install(wanted)) say("Installed. The guard found no reason to stop it.", "good");
+  if (await install(wanted)) say("Installed. The record below says why the guard allowed it.", "good");
 });
 
 function showGuard(on) {

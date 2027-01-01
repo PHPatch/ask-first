@@ -346,7 +346,7 @@ function ask_first_page() {
 		<p id="af-status" role="status"></p>
 		<div class="af-guard">
 			<label><input type="checkbox" id="af-guard"> <strong>Guard every plugin install and update on this site</strong></label>
-			<p>Then WordPress’s own “update now”, automatic updates and scripts can’t install a version with a known hole when a better one exists. For each one, this site sends the plugin’s name and version to phpatch-safe-version.amplify.app. That includes ZIP files you upload, and plugins that aren’t on WordPress.org.</p>
+			<p>Then WordPress’s own “update now”, automatic updates and scripts can’t install a version with a known hole when this site could run a better one. For each one, this site sends the plugin’s name and version to phpatch-safe-version.amplify.app. That includes ZIP files you upload, and plugins that aren’t on WordPress.org.</p>
 			<p id="af-try" hidden>“Install without asking” skips this page’s check, as a script or an AI agent could. The guard still answers.</p>
 		</div>
 		<div id="af-record" hidden>
