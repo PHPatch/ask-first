@@ -40,7 +40,7 @@ $says = function ( $verdict, $holes = 0, $target = null ) {
 	return array( 'body' => json_encode( array( 'results' => array( array( 'verdict' => $verdict, 'name' => 'Contact Form 7', 'vulns' => array_fill( 0, $holes, array() ), 'target' => $target ) ) ) ) );
 };
 $try = function ( $answer, $package = 'https://downloads.wordpress.org/plugin/contact-form-7.5.3.2.zip', $extra = array(), $guard = 1 ) {
-	unset( $GLOBALS['t']['kept'], $GLOBALS['ask_first_down'], $GLOBALS['ask_first_allowed'] );
+	unset( $GLOBALS['t']['kept'], $GLOBALS['ask_first_down'], $GLOBALS['ask_first_svn_down'], $GLOBALS['ask_first_allowed'] );
 	$GLOBALS['t']['answer'] = $answer; $GLOBALS['t']['guard'] = $guard; $GLOBALS['t']['asked'] = array();
 	$r = ask_first_guard( false, $package, null, $extra );
 	return is_wp_error( $r ) ? $r->get_error_message() : $r;
@@ -78,7 +78,7 @@ $try( $says( 'unrecognised' ), 'https://downloads.wordpress.org/plugin/akismet.1
 $same( 0, strpos( $GLOBALS['t']['record'][0]['why'], 'Not checked' ), 'the record never calls an unknown plugin clean' );
 for ( $i = 0; $i < 120; $i++ ) { $try( $says( 'clear' ) ); }
 $same( 100, count( $GLOBALS['t']['record'] ), 'the record keeps the newest hundred' );
-$head = function ( $php, $wp, $code = 200 ) { $GLOBALS['t']['file'] = array( 'code' => $code, 'body' => "<?php\n/*\n * Plugin Name: X\n * Requires at least: $wp\n * Requires PHP: $php\n */" ); return ask_first_misfit( 'contact-form-7', '6.2.5', 'contact-form-7/wp-contact-form-7.php' ); };
+$head = function ( $php, $wp, $code = 200 ) { unset( $GLOBALS['t']['kept'] ); $GLOBALS['t']['file'] = array( 'code' => $code, 'body' => "<?php\n/*\n * Plugin Name: X\n * Requires at least: $wp\n * Requires PHP: $php\n */" ); return ask_first_misfit( 'contact-form-7', '6.2.5', 'contact-form-7/wp-contact-form-7.php' ); };
 $same( '', $head( '7.4', '6.0' ), 'a version this site can run' );
 $same( 'https://plugins.svn.wordpress.org/contact-form-7/tags/6.2.5/wp-contact-form-7.php', $GLOBALS['t']['read'], 'read from that exact version' );
 $same( 0, strpos( $head( '99.1', '6.0' ), 'It needs PHP 99.1 (this site runs ' ), 'a version that needs a newer PHP' );
@@ -121,6 +121,19 @@ $same( array( true, 'PHPatch knows of no hole in this version. WordPress didn’
 $try( $says( 'vulnerable', 6, '6.2.5' ) );
 ask_first_guard_files( new WP_Error( 'x', 'No.' ), '', null, array( 'type' => 'plugin' ) );
 $same( false, isset( $GLOBALS['t']['record'][0]['failed'] ), 'a stopped one keeps its own reason' );
+// WordPress.org is asked once per version, and waited for once when it is down.
+unset( $GLOBALS['t']['kept'] );
+$reads = 0;
+$GLOBALS['t']['file'] = function () use ( &$reads ) { $reads++; return array( 'code' => 200, 'body' => "<?php\n/*\n * Plugin Name: X\n */" ); };
+ask_first_misfit( 'contact-form-7', '6.2.5', 'x/x.php' );
+ask_first_misfit( 'contact-form-7', '6.2.5', 'x/x.php' );
+$same( 1, $reads, 'what a version needs is kept for ten minutes' );
+$GLOBALS['t']['file'] = function () use ( &$reads ) { $reads++; return new WP_Error( 'x', 'timeout' ); };
+$same( null, ask_first_misfit( 'contact-form-7', '6.2.6', 'x/x.php' ), 'no answer is not a yes here either' );
+ask_first_misfit( 'redirection', '5.8.1', 'x/x.php' );
+$same( 2, $reads, 'an outage at WordPress.org is waited for once' );
+unset( $GLOBALS['ask_first_svn_down'] );
+$GLOBALS['t']['file'] = array( 'code' => 404, 'body' => '' );
 // The second look, at the unpacked files.
 $unpack = function ( $folder, $version ) {
 	$dir = sys_get_temp_dir() . '/ask-first-test-' . getmypid() . "/$folder";

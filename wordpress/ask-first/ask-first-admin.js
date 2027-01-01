@@ -109,7 +109,7 @@ $("af-find").onclick = () => busy(async () => {
     row.input.value = no ? best?.version ?? "" : c.updateTo ?? "";
     row.says.textContent = [c.advice, no && `This site can’t run ${c.updateTo}. ${no}`, best && `The best it can run is ${best.version}: ${holes(best.holes)} instead of ${best.had}.`, no === null && "WordPress.org didn’t say what it needs, so WordPress will check when it installs."].filter(Boolean).join(" ");
   }));
-  if (cannot) return say(`${cannot} safe ${cannot === 1 ? "version" : "versions"} can’t run on this site yet. Ask your host to update it.${filled ? " Until then, the best version it can run is filled in." : ""}`, "bad");
+  if (cannot) return say(`${cannot} safe ${cannot === 1 ? "version" : "versions"} can’t run on this site yet. Ask your host to update it.${filled ? " Until then, the best version it can run is filled in." : $("af-guard").checked ? "" : " To see the best version it can run until then, turn the guard on and search again."}`, "bad");
   say(`Safe versions filled in. Data from ${answer.dataFrom}.`, "good");
 });
 
@@ -145,7 +145,14 @@ $("af-update").onclick = () => busy(async () => {
     const rest = wanted.filter((w) => !forNow.some((f) => f.plugin === w.plugin));
     if (forNow.length) answer = rest.length ? await gate.check(rest) : { ok: true };
   }
-  if (!answer.ok) return say(`Not updated. ${answer.reason}`, "bad");
+  if (!answer.ok) {
+    const better = [];
+    for (const w of answer.refused ? wanted : []) {
+      const best = forNow.some((f) => f.plugin === w.plugin) ? null : await bestFor(w.plugin);
+      if (best) better.push(`This site can’t run ${rows.get(w.plugin).name} ${best.target}. ${best.misfit} The best it can run is ${best.version}, with ${holes(best.holes)}.`);
+    }
+    return say(["Not updated.", answer.reason, ...better].join(" "), "bad");
+  }
   // Every version has to run here before any of them is installed.
   say("Checking that this site can run them…");
   for (const w of wanted) {

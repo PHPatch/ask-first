@@ -20,7 +20,7 @@
       "options": {
         "blogname": "Ask First test site",
         "ask_first_suggest": {
-          "contact-form-7": "6.1.5"
+          "contact-form-7": "6.0.6"
         },
         "ask_first_guard": 1
       }

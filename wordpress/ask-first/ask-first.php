@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ask First
  * Description: Checks a plugin version with PHPatch's Update Desk before this site updates to it. A demo for the Open Agentic Web Challenge.
- * Version: 0.7.0
+ * Version: 0.7.1
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: PHPatch
@@ -327,16 +327,37 @@ function ask_first_read_record() {
 	);
 }
 
+/** The top of a version's main file on WordPress.org, or '' when there is none. */
+function ask_first_header( $slug, $version, $file ) {
+	$answer = wp_remote_get(
+		'https://plugins.svn.wordpress.org/' . rawurlencode( $slug ) . '/tags/' . rawurlencode( $version ) . '/' . rawurlencode( basename( $file ) ),
+		array( 'timeout' => 10, 'limit_response_size' => 8192 )
+	);
+	if ( is_wp_error( $answer ) ) {
+		$GLOBALS['ask_first_svn_down'] = time();
+		return '';
+	}
+	return 200 === (int) wp_remote_retrieve_response_code( $answer ) ? (string) wp_remote_retrieve_body( $answer ) : '';
+}
+
 /**
  * Why this site can't run a version, or '' when it can. Null means WordPress.org didn't say.
  * It reads the header of that version's own main file, which is what WordPress checks at install time.
  */
 function ask_first_misfit( $slug, $version, $file ) {
-	$answer = wp_remote_get(
-		'https://plugins.svn.wordpress.org/' . rawurlencode( $slug ) . '/tags/' . rawurlencode( $version ) . '/' . rawurlencode( basename( $file ) ),
-		array( 'timeout' => 10, 'limit_response_size' => 8192 )
-	);
-	$head = is_wp_error( $answer ) || 200 !== (int) wp_remote_retrieve_response_code( $answer ) ? '' : wp_remote_retrieve_body( $answer );
+	global $ask_first_svn_down;
+	$key  = 'ask_first_needs_' . md5( "$slug $version" );
+	$head = get_transient( $key );
+	if ( ! is_string( $head ) || '' === $head ) {
+		// After WordPress.org fails once, a bulk update doesn't wait for it again.
+		if ( (int) $ask_first_svn_down > time() - 30 ) {
+			return null;
+		}
+		$head = ask_first_header( $slug, $version, $file );
+		if ( '' !== $head ) {
+			set_transient( $key, $head, 10 * MINUTE_IN_SECONDS );
+		}
+	}
 	if ( ! preg_match( '/^[ \t\/*#@]*Plugin Name:/mi', $head ) ) {
 		return null;
 	}
