@@ -1,0 +1,14 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "meta": { "title": "Ask First on a real WordPress", "description": "Two outdated plugins. Try to update to a version that still has known holes.", "author": "PHPatch" },
+  "landingPage": "/wp-admin/admin.php?page=ask-first",
+  "preferredVersions": { "php": "8.1", "wp": "latest" },
+  "features": { "networking": true },
+  "login": true,
+  "steps": [
+    { "step": "setSiteOptions", "options": { "blogname": "Ask First test site", "ask_first_suggest": { "contact-form-7": "5.3.2" } } },
+    { "step": "installPlugin", "pluginData": { "resource": "url", "url": "https://downloads.wordpress.org/plugin/contact-form-7.5.3.1.zip" }, "options": { "activate": true } },
+    { "step": "installPlugin", "pluginData": { "resource": "url", "url": "https://downloads.wordpress.org/plugin/redirection.5.0.zip" }, "options": { "activate": true } },
+    { "step": "installPlugin", "pluginData": { "resource": "git:directory", "url": "https://github.com/PHPatch/ask-first", "ref": "wordpress", "refType": "branch", "path": "wordpress/ask-first" }, "options": { "activate": true, "targetFolderName": "ask-first" } }
+  ]
+}
