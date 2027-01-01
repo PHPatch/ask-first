@@ -13,6 +13,13 @@ function get_plugins() { return array(
 	'contact-form-7/wp-contact-form-7.php' => array( 'Name' => 'Contact Form 7', 'Version' => '5.3.1' ),
 	'wp-rocket/wp-rocket.php'              => array( 'Name' => 'WP Rocket', 'Version' => '3.24.1' ),
 ); }
+const MINUTE_IN_SECONDS = 60;
+define( 'WP_CONTENT_DIR', '/none' );
+function trailingslashit( $p ) { return rtrim( $p, '/' ) . '/'; }
+function register_activation_hook() {}
+function get_transient( $k ) { return $GLOBALS['t']['kept'][ $k ] ?? false; }
+function set_transient( $k, $v ) { $GLOBALS['t']['kept'][ $k ] = $v; }
+function get_plugin_data( $f ) { $h = file_get_contents( $f ); $g = function ( $n ) use ( $h ) { return preg_match( "/$n: *(.+)/", $h, $m ) ? trim( $m[1] ) : ''; }; return array( 'Name' => $g( 'Plugin Name' ), 'Version' => $g( 'Version' ) ); }
 function wp_get_current_user() { return (object) array( 'user_login' => 'sam' ); }
 function wp_doing_cron() { return false; }
 function update_option( $n, $v ) { if ( 'ask_first_record' === $n ) { $GLOBALS['t']['record'] = $v; } }
@@ -31,6 +38,7 @@ $says = function ( $verdict, $holes = 0, $target = null ) {
 	return array( 'body' => json_encode( array( 'results' => array( array( 'verdict' => $verdict, 'name' => 'Contact Form 7', 'vulns' => array_fill( 0, $holes, array() ), 'target' => $target ) ) ) ) );
 };
 $try = function ( $answer, $package = 'https://downloads.wordpress.org/plugin/contact-form-7.5.3.2.zip', $extra = array(), $guard = 1 ) {
+	unset( $GLOBALS['t']['kept'], $GLOBALS['ask_first_down'], $GLOBALS['ask_first_allowed'] );
 	$GLOBALS['t']['answer'] = $answer; $GLOBALS['t']['guard'] = $guard; $GLOBALS['t']['asked'] = array();
 	$r = ask_first_guard( false, $package, null, $extra );
 	return is_wp_error( $r ) ? $r->get_error_message() : $r;
@@ -73,4 +81,33 @@ $same( 'https://plugins.svn.wordpress.org/contact-form-7/tags/6.2.5/wp-contact-f
 $same( 0, strpos( $head( '99.1', '6.0' ), 'It needs PHP 99.1 (this site runs ' ), 'a version that needs a newer PHP' );
 $same( 'It needs WordPress 8.0 (this site runs 7.2).', $head( '7.4', '8.0' ), 'a version that needs a newer WordPress' );
 $same( null, $head( '7.4', '6.0', 404 ), 'no answer is not a yes' );
+// The second look, at the unpacked files.
+$unpack = function ( $folder, $version ) {
+	$dir = sys_get_temp_dir() . '/ask-first-test-' . getmypid() . "/$folder";
+	is_dir( $dir ) || mkdir( $dir, 0700, true );
+	file_put_contents( "$dir/main.php", "<?php\n/*\nPlugin Name: X\nVersion: $version\n*/" );
+	return "$dir/";
+};
+$files = function ( $answer, $source, $extra = array( 'type' => 'plugin' ), $guard = 1 ) {
+	unset( $GLOBALS['t']['kept'], $GLOBALS['ask_first_down'], $GLOBALS['ask_first_allowed'] );
+	$GLOBALS['t']['answer'] = $answer; $GLOBALS['t']['guard'] = $guard; $GLOBALS['t']['asked'] = array();
+	$r = ask_first_guard_files( $source, '', null, $extra );
+	return is_wp_error( $r ) ? $r->get_error_message() : $r;
+};
+$old = $unpack( 'contact-form-7', '5.3.2' );
+$same( true, false !== strpos( $files( $says( 'vulnerable', 6, '6.2.5' ), $old ), 'stopped this' ), 'an uploaded ZIP is checked' );
+$same( array( 'contact-form-7 5.3.2' ), $GLOBALS['t']['asked'], 'by the version in its own files' );
+$same( $old, $files( $says( 'clear' ), $old ), 'a clean one goes through' );
+$same( $old, $files( $says( 'vulnerable', 6, '9' ), $old, array( 'type' => 'theme' ) ), 'themes are left alone here too' );
+$same( $old, $files( $says( 'vulnerable', 6, '9' ), $old, array( 'type' => 'plugin' ), 0 ), 'off means off here too' );
+$GLOBALS['t']['offers']->response['contact-form-7/wp-contact-form-7.php'] = (object) array( 'new_version' => '6.2.7' );
+$same( true, false !== strpos( $files( new WP_Error( 'x', 'down' ), $old, array( 'plugin' => 'contact-form-7/wp-contact-form-7.php' ) ), 'couldn’t reach' ), 'a package that is not the version offered gets no outage pass' );
+$GLOBALS['t']['record'] = array();
+$try( $says( 'clear' ) );
+ask_first_guard_files( $old, '', null, array( 'type' => 'plugin' ) );
+$same( array( 1, 1 ), array( count( $GLOBALS['t']['asked'] ), count( $GLOBALS['t']['record'] ) ), 'one install is asked about and recorded once' );
+$try( new WP_Error( 'x', 'down' ) );
+ask_first_guard( false, 'https://downloads.wordpress.org/plugin/akismet.1.0.zip' );
+$same( 1, count( $GLOBALS['t']['asked'] ), 'an outage is waited for once, not once per plugin' );
+exec( 'rm -rf ' . escapeshellarg( sys_get_temp_dir() . '/ask-first-test-' . getmypid() ) );
 echo "$n checks passed\n";

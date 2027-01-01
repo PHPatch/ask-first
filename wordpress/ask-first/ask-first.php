@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ask First
  * Description: Checks a plugin version with PHPatch's Update Desk before this site updates to it. A demo for the Open Agentic Web Challenge.
- * Version: 0.4.0
+ * Version: 0.5.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: PHPatch
@@ -19,9 +19,9 @@ const ASK_FIRST_DESK = 'https://phpatch-update-desk.amplify.app';
 const ASK_FIRST_CHECKER = 'https://phpatch-safe-version.amplify.app/api/check';
 
 /**
- * The guard. It sees every plugin WordPress downloads from WordPress.org, new or updated: "update
- * now", bulk and automatic updates, WP-CLI, and other plugins or agents that use WordPress's own
- * updater. For a plugin from elsewhere, it sees updates that WordPress itself offers.
+ * The guard looks twice. Before the download, when the address or WordPress's offer names the version,
+ * so an unsafe ZIP isn't even fetched. And after unpacking, at the version written in the plugin itself,
+ * so an uploaded ZIP, an address without a version or a mislabelled package is checked too.
  * It is off until an administrator turns it on, because it sends the plugin's name and version.
  */
 add_filter( 'upgrader_pre_download', 'ask_first_guard', 10, 4 );
@@ -30,22 +30,73 @@ function ask_first_guard( $reply, $package, $upgrader = null, $extra = array() )
 		return $reply;
 	}
 	$wanted = ask_first_wanted( (string) $package, (array) $extra );
-	if ( ! $wanted ) {
-		return $reply;
+	$why    = $wanted ? ask_first_stop( $wanted ) : null;
+	return $why ? new WP_Error( 'ask_first_refused', $why ) : $reply;
+}
+
+add_filter( 'upgrader_source_selection', 'ask_first_guard_files', 20, 4 );
+function ask_first_guard_files( $source, $remote_source = '', $upgrader = null, $extra = array() ) {
+	$is_plugin = ! empty( $extra['plugin'] ) || 'plugin' === ( $extra['type'] ?? '' ) || ( class_exists( 'Plugin_Upgrader' ) && $upgrader instanceof Plugin_Upgrader );
+	if ( is_wp_error( $source ) || ! $is_plugin || ! get_option( 'ask_first_guard' ) ) {
+		return $source;
+	}
+	$wanted = ask_first_unpacked( (string) $source, (array) $extra );
+	$why    = $wanted ? ask_first_stop( $wanted ) : null;
+	return $why ? new WP_Error( 'ask_first_refused', $why ) : $source;
+}
+
+/** Decides once per plugin version in a request, and keeps the record. Returns the reason to stop, or null. */
+function ask_first_stop( $wanted ) {
+	global $ask_first_allowed;
+	$key = $wanted['plugin'] . ' ' . $wanted['version'];
+	if ( isset( $ask_first_allowed[ $key ] ) ) {
+		return null;
 	}
 	$decision = ask_first_decide( $wanted );
 	ask_first_record( $wanted, $decision );
-	return $decision['stop'] ? new WP_Error( 'ask_first_refused', $decision['why'] ) : $reply;
+	if ( $decision['stop'] ) {
+		return $decision['why'];
+	}
+	$ask_first_allowed[ $key ] = true;
+	return null;
 }
 
-/** Which plugin and version is about to be installed. Null for anything the guard can't name. */
-function ask_first_wanted( $package, $extra ) {
-	$plugins = ask_first_plugins( 0 );
+/** The plugin and version written in the unpacked files. Its folder is the name WordPress.org knows it by. */
+function ask_first_unpacked( $source, $extra ) {
+	global $wp_filesystem;
+	if ( $wp_filesystem ) {
+		$source = str_replace( $wp_filesystem->wp_content_dir(), trailingslashit( WP_CONTENT_DIR ), $source );
+	}
+	require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	foreach ( (array) glob( rtrim( $source, '/' ) . '/*.php' ) as $file ) {
+		$data = get_plugin_data( $file, false, false );
+		if ( ! empty( $data['Name'] ) && ! empty( $data['Version'] ) ) {
+			$plugin = ! empty( $extra['plugin'] ) ? dirname( $extra['plugin'] ) : strtolower( basename( $source ) );
+			return array(
+				'plugin'    => $plugin,
+				'version'   => $data['Version'],
+				'installed' => isset( ask_first_plugins( 0 )[ $plugin ] ),
+				'offered'   => ( ask_first_offers()[ $plugin ] ?? null ) === $data['Version'],
+			);
+		}
+	}
+	return null;
+}
+
+/** The versions WordPress itself offers, folder name => version. */
+function ask_first_offers() {
 	$offers  = get_site_transient( 'update_plugins' );
 	$offered = array();
 	foreach ( (array) ( $offers->response ?? array() ) as $file => $offer ) {
 		$offered[ dirname( $file ) ] = is_object( $offer ) ? (string) ( $offer->new_version ?? '' ) : '';
 	}
+	return $offered;
+}
+
+/** Which plugin and version is about to be installed. Null when the address doesn't say. */
+function ask_first_wanted( $package, $extra ) {
+	$plugins = ask_first_plugins( 0 );
+	$offered = ask_first_offers();
 	if ( preg_match( '#^https?://downloads\.wordpress\.org/plugin/([a-z0-9_-]+)\.(\d[^/?]*)\.zip#i', $package, $m ) ) {
 		$plugin  = strtolower( $m[1] );
 		$version = $m[2];
@@ -66,14 +117,22 @@ function ask_first_wanted( $package, $extra ) {
 	);
 }
 
-/** Whether to stop this version, and why. The reason is kept in the record either way. */
-function ask_first_decide( $wanted ) {
-	$plugin  = $wanted['plugin'];
-	$version = $wanted['version'];
+/** What PHPatch knows about one version, or null without an answer. Answers are kept for ten minutes. */
+function ask_first_facts( $plugin, $version ) {
+	global $ask_first_down;
+	$key   = 'ask_first_' . md5( "$plugin $version" );
+	$found = get_transient( $key );
+	if ( is_array( $found ) ) {
+		return $found;
+	}
+	// After one failure, a bulk update doesn't wait again for each plugin.
+	if ( (int) $ask_first_down > time() - 30 ) {
+		return null;
+	}
 	$answer = wp_remote_post(
 		ASK_FIRST_CHECKER,
 		array(
-			'timeout' => 15,
+			'timeout' => 10,
 			'headers' => array( 'Content-Type' => 'application/json' ),
 			'body'    => wp_json_encode( array( 'list' => "$plugin $version" ) ),
 		)
@@ -81,6 +140,20 @@ function ask_first_decide( $wanted ) {
 	$data   = is_wp_error( $answer ) ? null : json_decode( wp_remote_retrieve_body( $answer ), true );
 	$found  = $data['results'][0] ?? null;
 	if ( ! is_array( $found ) || empty( $found['verdict'] ) || ! is_array( $found['vulns'] ?? null ) ) {
+		$ask_first_down = time();
+		return null;
+	}
+	$found = array( 'verdict' => $found['verdict'], 'name' => $found['name'] ?? $plugin, 'vulns' => array_fill( 0, count( $found['vulns'] ), 1 ), 'target' => $found['target'] ?? null );
+	set_transient( $key, $found, 10 * MINUTE_IN_SECONDS );
+	return $found;
+}
+
+/** Whether to stop this version, and why. The reason is kept in the record either way. */
+function ask_first_decide( $wanted ) {
+	$plugin  = $wanted['plugin'];
+	$version = $wanted['version'];
+	$found   = ask_first_facts( $plugin, $version );
+	if ( ! $found ) {
 		// An outage here must not hold back the update WordPress itself offers: it may be a security fix.
 		return $wanted['offered']
 			? array( 'stop' => false, 'why' => 'Not checked: PHPatch didn’t answer. Allowed because WordPress itself offered this version.' )
@@ -179,6 +252,26 @@ function ask_first_plugins( $limit = 20 ) {
 	return $limit ? array_slice( $found, 0, $limit, true ) : $found;
 }
 
+/** Right after activation, says once that the guard still has to be turned on. */
+register_activation_hook(
+	__FILE__,
+	function () {
+		update_option( 'ask_first_hello', 1, false );
+	}
+);
+add_action(
+	'admin_notices',
+	function () {
+		if ( ! get_option( 'ask_first_hello' ) || ! current_user_can( 'update_plugins' ) ) {
+			return;
+		}
+		delete_option( 'ask_first_hello' );
+		if ( ! get_option( 'ask_first_guard' ) ) {
+			printf( '<div class="notice notice-info is-dismissible"><p>Ask First’s guard is off, so WordPress still installs any version. <a href="%s">Turn it on</a>.</p></div>', esc_url( admin_url( 'admin.php?page=ask-first' ) ) );
+		}
+	}
+);
+
 add_action(
 	'admin_menu',
 	function () {
@@ -221,7 +314,7 @@ function ask_first_page() {
 		<p id="af-status" role="status"></p>
 		<div class="af-guard">
 			<label><input type="checkbox" id="af-guard"> <strong>Guard every plugin install and update on this site</strong></label>
-			<p>Then WordPress’s own “update now”, automatic updates and scripts can’t install a version with a known hole when a better one exists. For each one, this site sends the plugin’s name and version to phpatch-safe-version.amplify.app. ZIP files from anywhere but WordPress.org aren’t checked, unless WordPress itself offers them as an update.</p>
+			<p>Then WordPress’s own “update now”, automatic updates and scripts can’t install a version with a known hole when a better one exists. For each one, this site sends the plugin’s name and version to phpatch-safe-version.amplify.app. That includes ZIP files you upload, and plugins that aren’t on WordPress.org.</p>
 			<p id="af-try" hidden>“Install without asking” skips this page’s check, as a script or an AI agent could. The guard still answers.</p>
 		</div>
 		<div id="af-record" hidden>

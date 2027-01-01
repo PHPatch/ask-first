@@ -42,7 +42,18 @@ What the guard does:
 | The version WordPress itself offers, when PHPatch doesn't answer | Installed, so our outage can't hold back a security fix |
 | Any other version, when PHPatch doesn't answer | Stopped, with the reason |
 
-The guard is off until an administrator turns it on, because the site then sends each plugin's name and version to PHPatch Safe Version, where the desk gets its facts. Anyone who can turn plugins off can turn it off. It doesn't check ZIP files from anywhere but WordPress.org, unless WordPress itself offers them as an update. [This test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/stale-offer.json) shows it behind WordPress's own link: we made the update offer out of date on purpose, so "update now" offers 5.3.2.
+The guard looks twice: before the download, when the address names the version, and again after unpacking, at the version written in the plugin's own files. So it also covers ZIP files uploaded by hand, addresses without a version, and packages that aren't what they claim to be.
+
+Why doesn't it ask the Update Desk? The desk is for agents that talk in a browser. WordPress also updates on its own, with no browser open, so the guard asks PHPatch Safe Version, where the desk gets its facts. Both give the same answer.
+
+Limits:
+
+- It's off until an administrator turns it on, because the site then sends each plugin's name and version to PHPatch Safe Version. That includes private plugins. Anyone who can turn plugins off can turn it off.
+- It knows a plugin by its folder name, so a renamed folder isn't recognised. The record then says "Not checked".
+- It can't see files copied to the server over FTP or SSH.
+- Answers are kept for ten minutes.
+
+ [This test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/stale-offer.json) shows it behind WordPress's own link: we made the update offer out of date on purpose, so "update now" offers 5.3.2.
 
 ## Run it
 
