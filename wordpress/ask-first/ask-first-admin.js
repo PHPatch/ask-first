@@ -33,7 +33,7 @@ function askPerson({ origin, plugins }) {
 }
 
 async function busy(work) {
-  const buttons = [$("af-update"), $("af-find")];
+  const buttons = [$("af-update"), $("af-find"), $("af-skip"), $("af-guard")];
   buttons.forEach((b) => { b.disabled = true; });
   try { await work(); } catch (e) { say(e.message, "bad"); } finally { buttons.forEach((b) => { b.disabled = false; }); }
 }
@@ -51,21 +51,49 @@ $("af-find").onclick = () => busy(async () => {
   say(`Safe versions filled in. Data from ${answer.dataFrom}.`, "good");
 });
 
-$("af-update").onclick = () => busy(async () => {
-  const wanted = [...rows.values()].filter((r) => r.input.value.trim()).map((r) => ({ plugin: r.plugin, version: r.input.value.trim() }));
-  if (!wanted.length) return say("Type a version, or press “Find safe versions”.", "bad");
-  say("Checking each version with PHPatch…");
-  const answer = await gate.check(wanted);
-  if (!answer.ok) return say(`Not updated. ${answer.reason}`, "bad");
+/** Asks WordPress to install these versions. The guard, when it is on, has the last word. */
+async function install(wanted) {
   for (const { plugin, version } of wanted) {
     const row = rows.get(plugin);
     say(`Updating ${row.name} to ${version}…`);
     const body = new URLSearchParams({ action: "ask_first_update", _ajax_nonce: s.nonce, plugin, version });
     const reply = await fetch(s.ajax, { method: "POST", body }).then((r) => r.json());
-    if (!reply.success) return say(`${row.name} wasn’t updated. ${reply.data}`, "bad");
+    if (!reply.success) return void say(`${row.name} wasn’t updated. ${reply.data}`, "bad");
     row.installed.textContent = reply.data.installed;
     row.input.value = "";
-    row.says.textContent = `Updated. PHPatch knows of no hole in ${reply.data.installed}.`;
+    row.says.textContent = `Updated to ${reply.data.installed}.`;
   }
+  return true;
+}
+
+const typed = () => [...rows.values()].filter((r) => r.input.value.trim()).map((r) => ({ plugin: r.plugin, version: r.input.value.trim() }));
+
+$("af-update").onclick = () => busy(async () => {
+  const wanted = typed();
+  if (!wanted.length) return say("Type a version, or press “Find safe versions”.", "bad");
+  say("Checking each version with PHPatch…");
+  const answer = await gate.check(wanted);
+  if (!answer.ok) return say(`Not updated. ${answer.reason}`, "bad");
+  if (!(await install(wanted))) return;
   say(`Updated. PHPatch knows of no hole in these versions (data from ${answer.dataFrom}).`, "good");
 });
+
+// Only offered while the guard is on: it shows that skipping this page's check isn't enough.
+$("af-skip").onclick = () => busy(async () => {
+  const wanted = typed();
+  if (!wanted.length) return say("Type a version first.", "bad");
+  if (await install(wanted)) say("Installed. The guard found no reason to stop it.", "good");
+});
+
+function showGuard(on) {
+  $("af-guard").checked = on;
+  $("af-skip").hidden = $("af-try").hidden = !on;
+}
+$("af-guard").onchange = (e) => busy(async () => {
+  const body = new URLSearchParams({ action: "ask_first_guard", _ajax_nonce: s.nonce, on: e.target.checked ? "1" : "0" });
+  const reply = await fetch(s.ajax, { method: "POST", body }).then((r) => r.json());
+  if (!reply.success) { showGuard(!e.target.checked); throw new Error(reply.data); }
+  showGuard(reply.data.on);
+  say(reply.data.on ? "The guard is on." : "The guard is off. WordPress updates without asking.", reply.data.on ? "good" : "");
+});
+showGuard(s.guard);

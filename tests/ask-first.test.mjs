@@ -151,3 +151,10 @@ test("a release that fixed several holes is dated by the first one", () => {
   ]);
   assert.deepEqual([row.version, row.firstPublished, row.openThatDay, row.openToday], ["2.0", "2026-04-14", 0, 1]);
 });
+
+test("the WordPress guard", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  const run = spawnSync("php", ["tests/guard.php"], { encoding: "utf8" });
+  if (run.error) return t.skip("needs PHP");
+  assert.match(run.stdout, /^\d+ checks passed/, run.stdout + run.stderr);
+});

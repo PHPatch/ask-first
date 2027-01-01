@@ -21,7 +21,8 @@
         "blogname": "Ask First test site",
         "ask_first_suggest": {
           "contact-form-7": "5.3.2"
-        }
+        },
+        "ask_first_guard": 1
       }
     },
     {
@@ -53,7 +54,7 @@
       "path": "/wordpress/wp-content/plugins/ask-first/ask-first.php",
       "data": {
         "resource": "url",
-        "url": "https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/ask-first/ask-first.php"
+        "url": "https://raw.githubusercontent.com/PHPatch/ask-first/guard/wordpress/ask-first/ask-first.php"
       }
     },
     {
@@ -61,7 +62,7 @@
       "path": "/wordpress/wp-content/plugins/ask-first/ask-first-admin.js",
       "data": {
         "resource": "url",
-        "url": "https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/ask-first/ask-first-admin.js"
+        "url": "https://raw.githubusercontent.com/PHPatch/ask-first/guard/wordpress/ask-first/ask-first-admin.js"
       }
     },
     {
