@@ -3,6 +3,7 @@ import test from "node:test";
 import { AskFirst } from "../agency/js/ask-first.js";
 import { clientNamedIn } from "../agency/js/clients.js";
 import { Plans, newer } from "../agency/js/plans.js";
+import { AssistantMount } from "../agency/site.js";
 import { findSafeVersions, readResult } from "../desk/js/checker.js";
 
 const hole = { title: "RCE", score: 9.8, severity: "Critical", link: "https://example.com/1" };
@@ -75,28 +76,57 @@ test("the plan keeps the agency's rules", async () => {
   const look = p.checkApproval({ client: "bakery", expectedVersion: 1 });
   assert.equal(look.details["Not in this plan"], "Redirection 5.0, Contact Form 7 5.3.1");
   assert.equal(p.plans.get("bakery").approved, false, "looking changes nothing");
-  assert.equal(p.approve({ client: "bakery", expectedVersion: 1 }).ok, true);
-  assert.equal(p.approve({ client: "bakery", expectedVersion: 2 }).ok, false, "only once");
+  assert.equal((await p.approve({ client: "bakery", expectedVersion: 1 })).ok, true);
+  assert.equal((await p.approve({ client: "bakery", expectedVersion: 2 })).ok, false, "only once");
   assert.equal((await p.plan("bakery", [{ plugin: "wp-rocket", version: "3.24.5" }])).ok, false, "locked");
 });
 
 test("an approval during a check isn't undone", async () => {
   let release;
-  const slow = gate({ ask: async (l) => { if (release === undefined) return desk(l); await new Promise((r) => { release = r; }); return desk(l); } });
+  const slow = gate({ ask: async (l) => { if (l[0].plugin === "redirection") await new Promise((r) => { release = r; }); return desk(l); } });
   const p = new Plans(slow);
   await p.plan("bakery", [{ plugin: "wp-rocket", version: "3.24.4" }]);
-  release = null;
   const late = p.plan("bakery", [{ plugin: "redirection", version: "5.8.1" }]);
   await new Promise((r) => setTimeout(r, 5));
-  assert.equal(p.approve({ client: "bakery", expectedVersion: 1 }).ok, true);
+  assert.equal((await p.approve({ client: "bakery", expectedVersion: 1 })).ok, true);
   release();
   assert.equal((await late).ok, false);
   assert.equal(p.plans.get("bakery").items[0].plugin, "wp-rocket");
 });
 
-test("versions compare by number", () => assert.deepEqual([newer("3.24.10", "3.24.9"), newer("5.0", "5.0.0"), newer("5.0.1", "5.0"), newer("4.9", "5.0")], [true, false, true, false]));
+test("versions compare by number", () => assert.deepEqual([newer("3.24.10", "3.24.9"), newer("5.0", "5.0.0"), newer("5.0.1", "5.0"), newer("4.9", "5.0"), newer("5.0", "5.0-beta2"), newer("5.0-rc1", "5.0"), newer("5.1-beta", "5.0")], [true, false, true, false, true, false, true]));
 
 test("a request to another site that names a client is caught", () => {
   for (const t of ["Which versions are safe on Example Bakery: wp-rocket 3.24.1?", "the bakery's wp-rocket", "EXAMPLE  bikes: woocommerce 8.0.0"]) assert.ok(clientNamedIn(t), t);
   assert.equal(clientNamedIn("Check wp-rocket 3.24.1, redirection 5.0, contact-form-7 5.3.1"), null);
+});
+
+test("a hole that becomes known after the plan was saved stops the approval", async () => {
+  let known = false;
+  const p = new Plans(gate({ ask: async (l) => known ? { ok: true, dataFrom: "x", checked: l.map(({ plugin, version }) => ({ plugin, name: plugin, installed: version, status: "update", knownHoles: 1, updateTo: "9" })) } : desk(l) }));
+  await p.plan("bakery", [{ plugin: "wp-rocket", version: "3.24.4" }]);
+  known = true;
+  const no = await p.approve({ client: "bakery", expectedVersion: 1 });
+  assert.match(no.reason, /^Not approved\. wp-rocket 3\.24\.4 still has 1 known hole\./);
+  assert.equal(p.plans.get("bakery").approved, false);
+  known = false;
+  const [one, two] = await Promise.all([1, 1].map((v) => p.approve({ client: "bakery", expectedVersion: v })));
+  assert.deepEqual([one.ok, two.ok], [true, false], "two clicks make one work order");
+});
+
+test("the client-name rule runs before the consent step, so \"Always allow\" can't skip it", async () => {
+  const shown = [];
+  const engine = { requestConsent: async (info) => { shown.push(info.requestText); return "always"; } };
+  AssistantMount.keepClientsPrivate(engine);
+  await assert.rejects(engine.requestConsent({ requestText: "Example Bakery: wp-rocket 3.24.1" }), /Nothing was sent/);
+  assert.equal(shown.length, 0);
+  assert.equal(await engine.requestConsent({ requestText: "wp-rocket 3.24.1" }), "always");
+});
+
+test("an approval bundled with another action runs nothing", async () => {
+  globalThis.document = { URL: "https://agency.example/" };
+  try {
+    const item = (action) => ({ action, origin: "https://agency.example", effect: "irreversible", arguments: {} });
+    await assert.rejects(AssistantMount.review([item("approve_plan"), item("other")]), /Nothing ran/);
+  } finally { delete globalThis.document; }
 });

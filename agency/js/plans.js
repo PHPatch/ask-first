@@ -1,10 +1,13 @@
 import { CLIENTS } from "./clients.js";
 
-/** Compares dotted versions number by number. Enough to refuse going backwards. */
+/** Compares dotted versions number by number. Enough to refuse going backwards. 5.0-beta2 comes before 5.0. */
 export function newer(a, b) {
-  const [x, y] = [a, b].map((v) => v.split(/[.-]/).map((n) => Number.parseInt(n, 10) || 0));
+  const [[x, preA], [y, preB]] = [a, b].map((v) => {
+    const [, numbers, rest] = /^v?([\d.]*)(.*)$/i.exec(v.trim());
+    return [numbers.split(".").map((n) => Number.parseInt(n, 10) || 0), /^[-._]?(alpha|beta|rc|dev|pre)/i.test(rest)];
+  });
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
-  return false;
+  return preB && !preA;
 }
 
 /** The agency's update plans, and the rules for changing them. It knows nothing about the page. */
@@ -64,10 +67,17 @@ export class Plans {
     } };
   }
 
-  approve(args) {
+  /** Asks the desk again first: a hole may have become known since the plan was saved. */
+  async approve(args) {
+    const before = this.checkApproval(args);
+    if (!before.ok) return before;
+    const plan = this.plans.get(args.client);
+    const again = await this.gate.check(plan.items.map((i) => ({ plugin: i.plugin, version: i.to })));
+    if (!again.ok) return { ok: false, reason: `Not approved. ${again.reason}` };
+    // The plan may have changed, or been approved in another way, while the desk was answering.
     const check = this.checkApproval(args);
     if (!check.ok) return check;
-    const plan = this.plans.get(args.client);
+    plan.dataFrom = again.dataFrom;
     this.version++;
     plan.approved = true;
     plan.order = `FW-${String(this.version).padStart(4, "0")}`;

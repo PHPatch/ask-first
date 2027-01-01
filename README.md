@@ -24,6 +24,8 @@ node <agentic-web>/skills/agentify-website/scripts/serve_site.mjs agency --port 
 npm test
 ```
 
+In this repository the agency points at `http://localhost:8081`. `hosting/pack.sh` replaces that with the desk's live address when it packs a site.
+
 The buttons need no AI key. The assistants run in the visitor's browser on the visitor's own key.
 
 ## Put it online
@@ -35,6 +37,10 @@ The buttons need no AI key. The assistants run in the visitor's browser on the v
 - The desk gets plugin names and versions, after the visitor agrees on a card. The assistant is told to leave out the client's name. On this demo site, code also stops a request that names one of its three clients, because an AI model did it once in testing. That check is the demo's own (`agency/site.js`), not part of `ask-first.js`, and it won't catch every spelling.
 - The desk asks [PHPatch Safe Version](https://phpatch-safe-version.amplify.app), which doesn't store the list.
 - The assistant sends your messages, and the page data it reads, to the AI provider you choose.
+
+## Use the gate for something else
+
+`ask-first.js` knows nothing about WordPress itself. It sends a list of names and versions to a desk, and passes only if the desk answers `nothing_known` for every one. To guard another kind of update, such as npm packages or server images, publish a desk with the same `find_safe_versions` action and pass its address as `desk`.
 
 ## Try the assistants
 

@@ -50,13 +50,14 @@ export class Agency {
     return result;
   }
 
-  approvePlan(args) {
-    const result = this.plans.approve(args);
+  async approvePlan(args) {
+    this.say("Checking the plan with PHPatch once more…");
+    const result = await this.plans.approve(args);
     if (result.ok) {
       this.selected = args.client;
       this.say("");
       this.render();
-    }
+    } else this.say(result.reason, "bad");
     return result;
   }
 
@@ -129,8 +130,7 @@ if (typeof window !== "undefined") {
     const content = AssistantMount.dialogContent({ action: "approve_plan", origin: location.origin, effect: "irreversible", arguments: args });
     if (content.refusal) return Agency.page.say(content.refusal, "bad");
     if (await new Promise((done) => AssistantMount.openDialog(content, done))) {
-      const result = Agency.page.approvePlan(args);
-      if (!result.ok) Agency.page.say(result.reason, "bad");
+      await Agency.page.approvePlan(args);
     }
   });
 }
