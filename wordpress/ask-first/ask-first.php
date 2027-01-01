@@ -240,7 +240,7 @@ function ask_first_page() {
 		</p>
 	</div>
 	<style>
-		#ask-first { max-width: 900px } #ask-first .af-lead { font-size: 15px; max-width: 70ch }
+		#ask-first [hidden] { display: none !important } #ask-first { max-width: 900px } #ask-first .af-lead { font-size: 15px; max-width: 70ch }
 		#ask-first input { width: 8em } #af-status { font-size: 15px; font-weight: 600; min-height: 1.5em }
 		#ask-first .bad { color: #b32d2e } #ask-first .good { color: #007017 }
 		.af-guard { border-left: 4px solid #2271b1; background: #fff; padding: 12px 16px; margin: 16px 0 } .af-guard p { margin: 6px 0 0; max-width: 75ch } #ask-first .af-guard input { width: 1rem }
