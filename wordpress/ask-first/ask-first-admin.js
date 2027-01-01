@@ -45,8 +45,8 @@ function askPerson({ origin, plugins }) {
 
 const holes = (n) => `${n} known ${n === 1 ? "hole" : "holes"}`;
 
-/** The best version this site can run when it can't run the safe one, or null. The server works it out. */
-const bestFor = (plugin) => ($("af-guard").checked ? ask("ask_first_best", { plugin }).catch(() => null) : null);
+/** The best version this site can run when it can't run the safe one, or null. With a version: that one, if it's just as good. */
+const bestFor = (plugin, version = "") => ($("af-guard").checked ? ask("ask_first_best", { plugin, version }).catch(() => null) : null);
 
 /** One request to this site's own WordPress. */
 async function ask(action, fields = {}) {
@@ -139,8 +139,8 @@ $("af-update").onclick = () => busy(async () => {
   const forNow = [];
   if (answer.refused) {
     for (const w of wanted) {
-      const best = await bestFor(w.plugin);
-      if (best?.version === w.version) forNow.push({ ...w, ...best, name: rows.get(w.plugin).name });
+      const best = await bestFor(w.plugin, w.version);
+      if (best) forNow.push({ ...w, ...best, name: rows.get(w.plugin).name });
     }
     const rest = wanted.filter((w) => !forNow.some((f) => f.plugin === w.plugin));
     if (forNow.length) answer = rest.length ? await gate.check(rest) : { ok: true };
@@ -154,7 +154,7 @@ $("af-update").onclick = () => busy(async () => {
   }
   if (forNow.length && !(await card({
     title: "Install a version that still has known holes?",
-    text: "This site can’t run the safe version yet. This is the best one it can run, and it has fewer holes than the one installed now.",
+    text: "This site can’t run the safe version yet. We found no version it can run with fewer known holes.",
     items: forNow.map((f) => `${f.name} ${f.version}: ${holes(f.holes)} instead of ${f.had}. ${f.target} has none. ${f.misfit}`),
     yes: "Install for now",
     no: "Cancel",

@@ -232,6 +232,11 @@ function ask_first_best( $plugin, $target = '' ) {
 	return $best;
 }
 
+/** Whether a version is as good as the best one this site can run. */
+function ask_first_as_good( $found, $best ) {
+	return $best['version'] && $found['worst'] <= $best['limit'] && array( $found['holes'], $found['worst'] ) <= array( $best['holes'], $best['worst'] );
+}
+
 /** "1 known hole", "2 known holes". */
 function ask_first_holes( $count ) {
 	return $count . ' known ' . ( 1 === $count ? 'hole' : 'holes' );
@@ -266,7 +271,7 @@ function ask_first_decide( $wanted ) {
 	$best  = ! empty( $found['target'] ) && $wanted['installed'] ? ask_first_best( $plugin, $found['target'] ) : null;
 	if ( $best ) {
 		// The site can't have the safe version yet, so the best one it can run beats staying put.
-		if ( $best['version'] && $found['worst'] <= $best['limit'] && array( $count, $found['worst'] ) <= array( $best['holes'], $best['worst'] ) ) {
+		if ( ask_first_as_good( $found, $best ) ) {
 			return array( 'stop' => false, 'why' => sprintf( 'It still has %1$s, but %2$s has %3$d. This site can’t run %4$s, the lowest version with none. %5$s', $holes, ask_first_plugins( 0 )[ $plugin ]['installed'], $best['had'], sanitize_text_field( $best['target'] ), $best['misfit'] ) );
 		}
 		$stuck = ' This site can’t run that version. ' . $best['misfit'] . ( $best['version'] ? ' The best one it can run is ' . $best['version'] . ', with ' . ask_first_holes( $best['holes'] ) . '.' : '' );
@@ -412,7 +417,7 @@ function ask_first_page() {
 	?>
 	<div class="wrap" id="ask-first">
 		<h1>Ask First</h1>
-		<p class="af-lead">An update can close one security hole and leave others open. This page asks PHPatch’s Update Desk about the exact version first, and updates only if it knows of no hole left.</p>
+		<p class="af-lead">An update can close one security hole and leave others open. This page asks PHPatch’s Update Desk about the exact version first, and updates only if it knows of no hole left. If this site can’t run such a version yet, it suggests the best one it can, and asks you first.</p>
 		<table class="widefat striped">
 			<thead><tr><th scope="col">Plugin</th><th scope="col">Installed</th><th scope="col">Update to</th><th scope="col">What PHPatch says</th></tr></thead>
 			<tbody id="af-rows"></tbody>
@@ -521,7 +526,14 @@ add_action(
 		if ( ! current_user_can( 'update_plugins' ) ) {
 			wp_send_json_error( 'You can’t update plugins on this site.', 403 );
 		}
-		$best = get_option( 'ask_first_guard' ) ? ask_first_best( sanitize_key( wp_unslash( $_POST['plugin'] ?? '' ) ) ) : null;
+		$plugin  = sanitize_key( wp_unslash( $_POST['plugin'] ?? '' ) );
+		$version = sanitize_text_field( wp_unslash( $_POST['version'] ?? '' ) );
+		$best    = get_option( 'ask_first_guard' ) ? ask_first_best( $plugin ) : null;
+		if ( $best && $version && $version !== $best['version'] ) {
+			// The person typed another one. It counts if it is just as good.
+			$found = ask_first_facts( $plugin, $version );
+			$best  = $found && ask_first_as_good( $found, $best ) ? array_merge( $best, array( 'version' => $version, 'holes' => $found['holes'] ) ) : null;
+		}
 		wp_send_json_success( $best && $best['version'] ? $best : null );
 	}
 );
