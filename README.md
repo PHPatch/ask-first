@@ -11,8 +11,18 @@ Why it matters: WP Rocket 3.24.2 closed a critical hole in late 2026 and left tw
 | `desk/` | PHPatch Update Desk. Any site's agent can call it: network `update_desk`, shared read `find_safe_versions`. |
 | `agency/` | Fernway Web Care, a demo agency with invented clients and real plugins. Network `fernway_care`. |
 | `agency/js/ask-first.js` | The gate, in one file, for any site to reuse. |
+| `wordpress/` | The gate inside a real WordPress: a small demo plugin and a one-click test site. |
 
 The desk also answers sites that aren't part of this project: see [a call from a third website](docs/third-site-call.md).
+
+## Try it in a real WordPress
+
+[Open the test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/blueprint.json). It runs in your browser on WordPress Playground, WordPress's own test environment, and needs no account or AI key. It takes up to a minute to start. Contact Form 7 5.3.1 and Redirection 5.0 are installed, both out of date.
+
+1. Press **Check and update**, then **Send this list**. Contact Form 7 5.3.2 is refused, because it still has known holes.
+2. Press **Find safe versions**, then **Check and update**. WordPress installs them, and its own Plugins page shows the new versions.
+
+It's a demo plugin. The check runs in the administrator's browser, and WordPress's own "update now" link still works without it.
 
 ## Run it
 
