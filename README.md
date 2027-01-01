@@ -4,7 +4,7 @@ Two agentic websites. A web agency's site asks PHPatch's **Update Desk**, on ano
 
 **Live:** [Fernway Web Care](https://fernway-web-care.amplify.app) (the demo agency) and [PHPatch Update Desk](https://phpatch-update-desk.amplify.app) (the partner it asks). The buttons work without an AI key.
 
-Why it matters: WP Rocket 3.24.2 closed a critical hole in late 2026 and left two others open until 3.24.4.
+Why it matters: WP Rocket 3.24.2 closed a critical hole in late 2026 and left two others open until 3.24.4. It isn't rare: in 2026, 61 of 395 security fixes in the 100 most popular plugins left another hole open that was already public that day. See [how we counted](docs/how-often.md).
 
 | Folder | What it is |
 | --- | --- |
