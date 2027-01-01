@@ -2,7 +2,7 @@
 // Runs the guard against stand-ins for the few WordPress functions it uses: php tests/guard.php
 define( 'ABSPATH', __DIR__ . '/fake-wp/' );
 $GLOBALS['t'] = array( 'guard' => 1, 'offers' => null, 'answer' => null, 'asked' => array() );
-class WP_Error { public $m; function __construct( $c, $m = '' ) { $this->m = $m; } function get_error_message() { return $this->m; } }
+class WP_Error { public $m; function __construct( $c, $m = '', $d = null ) { $this->m = $m; $this->d = $d; } public $d; function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error( $x ) { return $x instanceof WP_Error; }
 function add_filter() {}
 function add_action() {}
@@ -28,10 +28,11 @@ function wp_remote_retrieve_response_code( $a ) { return $a['code']; }
 function is_php_version_compatible( $v ) { return '' === $v || version_compare( PHP_VERSION, $v, '>=' ); }
 function is_wp_version_compatible( $v ) { return '' === $v || version_compare( '7.2', $v, '>=' ); }
 function get_bloginfo() { return '7.2'; }
+function wp_strip_all_tags( $x ) { return strip_tags( $x ); }
 function wp_json_encode( $x ) { return json_encode( $x ); }
 function sanitize_text_field( $x ) { return trim( strip_tags( $x ) ); }
 function wp_remote_retrieve_body( $a ) { return $a['body']; }
-function wp_remote_post( $url, $args ) { $GLOBALS['t']['asked'][] = json_decode( $args['body'], true )['list']; return $GLOBALS['t']['answer']; }
+function wp_remote_post( $url, $args ) { $GLOBALS['t']['asked'][] = json_decode( $args['body'], true )['list']; $a = $GLOBALS['t']['answer']; return is_callable( $a ) ? $a( end( $GLOBALS['t']['asked'] ) ) : $a; }
 require dirname( __DIR__ ) . '/wordpress/ask-first/ask-first.php';
 
 $says = function ( $verdict, $holes = 0, $target = null ) {
@@ -43,6 +44,7 @@ $try = function ( $answer, $package = 'https://downloads.wordpress.org/plugin/co
 	$r = ask_first_guard( false, $package, null, $extra );
 	return is_wp_error( $r ) ? $r->get_error_message() : $r;
 };
+$GLOBALS['t']['file'] = array( 'code' => 404, 'body' => '' );
 $n = 0;
 $same = function ( $want, $got, $what ) use ( &$n ) { $n++; if ( $want !== $got ) { echo "FAILED: $what\n  wanted " . var_export( $want, true ) . "\n  got    " . var_export( $got, true ) . "\n"; exit( 1 ); } };
 
@@ -81,6 +83,22 @@ $same( 'https://plugins.svn.wordpress.org/contact-form-7/tags/6.2.5/wp-contact-f
 $same( 0, strpos( $head( '99.1', '6.0' ), 'It needs PHP 99.1 (this site runs ' ), 'a version that needs a newer PHP' );
 $same( 'It needs WordPress 8.0 (this site runs 7.2).', $head( '7.4', '8.0' ), 'a version that needs a newer WordPress' );
 $same( null, $head( '7.4', '6.0', 404 ), 'no answer is not a yes' );
+// The safe version needs a PHP this site doesn't have.
+$head( '99.1', '6.0' );
+$holes = function ( $asked, $now = 7 ) use ( $says ) { return function ( $q ) use ( $says, $asked, $now ) { return $says( 'vulnerable', 'contact-form-7 5.3.1' === $q ? $now : $asked, '6.2.5' ); }; };
+$same( false, $try( $holes( 2 ) ), 'then a step with fewer holes goes through' );
+$same( 0, strpos( $GLOBALS['t']['record'][0]['why'], 'It still has 2 known holes, but 5.3.1 has 7. This site can’t run 6.2.5, the lowest version with none. It needs PHP 99.1' ), 'and the record says why' );
+$same( true, false !== strpos( $try( $holes( 7 ) ), 'The lowest version with none is 6.2.5. This site can’t run that version. It needs PHP 99.1' ), 'one with as many holes is still stopped, and says what to do' );
+$head( '7.4', '6.0' );
+$same( true, false !== strpos( $try( $holes( 2 ) ), 'stopped this' ), 'a site that can run the safe version is still held to it' );
+$head( '7.4', '6.0', 404 );
+$same( true, false !== strpos( $try( $holes( 2 ) ), 'stopped this' ), 'and so is one where WordPress.org did not say' );
+$try( $says( 'clear' ) );
+ask_first_guard_files( new WP_Error( 'x', 'The package could not be installed.', 'It requires PHP 99.1.' ), '', null, array( 'type' => 'plugin' ) );
+$same( array( true, 'PHPatch knows of no hole in this version. WordPress didn’t install it. It requires PHP 99.1.' ), array( $GLOBALS['t']['record'][0]['failed'], $GLOBALS['t']['record'][0]['why'] ), 'the record says so when WordPress refuses an allowed version' );
+$try( $holes( 7 ) );
+ask_first_guard_files( new WP_Error( 'x', 'No.' ), '', null, array( 'type' => 'plugin' ) );
+$same( false, isset( $GLOBALS['t']['record'][0]['failed'] ), 'a stopped one keeps its own reason' );
 // The second look, at the unpacked files.
 $unpack = function ( $folder, $version ) {
 	$dir = sys_get_temp_dir() . '/ask-first-test-' . getmypid() . "/$folder";

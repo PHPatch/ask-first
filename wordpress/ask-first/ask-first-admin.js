@@ -42,6 +42,8 @@ async function ask(action, fields = {}) {
 /** Why this site can't run a version, "" when it can, null when WordPress.org didn't say. */
 const misfit = ({ plugin, version }) => ask("ask_first_fits", { plugin, version }).then((d) => d.misfit, () => null);
 
+const decision = (d) => (d.stopped ? "Stopped" : d.failed ? "Not installed" : "Allowed");
+
 let record = s.record;
 function showRecord(rows) {
   record = rows;
@@ -52,7 +54,7 @@ function showRecord(rows) {
   empty.append(cell);
   $("af-decisions").replaceChildren(...(rows.length ? rows.map((d) => {
     const tr = el("tr");
-    tr.append(el("td", d.when), el("td", d.plugin), el("td", d.from ? `${d.from} to ${d.version}` : `${d.version} (new)`), el("td", d.stopped ? "Stopped" : "Allowed", d.stopped ? "bad" : "good"), el("td", d.why), el("td", d.by));
+    tr.append(el("td", d.when), el("td", d.plugin), el("td", d.from ? `${d.from} to ${d.version}` : `${d.version} (new)`), el("td", decision(d), d.stopped || d.failed ? "bad" : "good"), el("td", d.why), el("td", d.by));
     return tr;
   }) : [empty]));
 }
@@ -60,7 +62,7 @@ function showRecord(rows) {
 $("af-csv").onclick = () => {
   // A leading =, +, - or @ would run as a formula in a spreadsheet.
   const safe = (v) => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
-  const lines = [["When", "Plugin", "Installed version", "Requested version", "Decision", "Why", "Asked by"], ...record.map((d) => [d.when, d.plugin, d.from, d.version, d.stopped ? "Stopped" : "Allowed", d.why, d.by])];
+  const lines = [["When", "Plugin", "Installed version", "Requested version", "Decision", "Why", "Asked by"], ...record.map((d) => [d.when, d.plugin, d.from, d.version, decision(d), d.why, d.by])];
   const a = el("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.map((l) => l.map(safe).join(",")).join("\r\n")], { type: "text/csv" }));
   a.download = "ask-first-record.csv";
@@ -89,7 +91,7 @@ $("af-find").onclick = () => busy(async () => {
     row.input.value = no ? "" : c.updateTo ?? "";
     row.says.textContent = [c.advice, no && `This site can’t run ${c.updateTo}. ${no}`, no === null && "WordPress.org didn’t say what it needs, so WordPress will check when it installs."].filter(Boolean).join(" ");
   }));
-  if (cannot) return say(`${cannot} safe ${cannot === 1 ? "version" : "versions"} can’t run on this site yet. Ask your host to update it first.`, "bad");
+  if (cannot) return say(`${cannot} safe ${cannot === 1 ? "version" : "versions"} can’t run on this site yet. Ask your host to update it first.${$("af-guard").checked ? " Until then, the guard lets through a version with fewer known holes than the installed one." : ""}`, "bad");
   say(`Safe versions filled in. Data from ${answer.dataFrom}.`, "good");
 });
 

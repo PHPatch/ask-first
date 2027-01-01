@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ask First
  * Description: Checks a plugin version with PHPatch's Update Desk before this site updates to it. A demo for the Open Agentic Web Challenge.
- * Version: 0.5.0
+ * Version: 0.6.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: PHPatch
@@ -26,6 +26,7 @@ const ASK_FIRST_CHECKER = 'https://phpatch-safe-version.amplify.app/api/check';
  */
 add_filter( 'upgrader_pre_download', 'ask_first_guard', 10, 4 );
 function ask_first_guard( $reply, $package, $upgrader = null, $extra = array() ) {
+	$GLOBALS['ask_first_open'] = false;
 	if ( false !== $reply || ! get_option( 'ask_first_guard' ) ) {
 		return $reply;
 	}
@@ -37,7 +38,11 @@ function ask_first_guard( $reply, $package, $upgrader = null, $extra = array() )
 add_filter( 'upgrader_source_selection', 'ask_first_guard_files', 20, 4 );
 function ask_first_guard_files( $source, $remote_source = '', $upgrader = null, $extra = array() ) {
 	$is_plugin = ! empty( $extra['plugin'] ) || 'plugin' === ( $extra['type'] ?? '' ) || ( class_exists( 'Plugin_Upgrader' ) && $upgrader instanceof Plugin_Upgrader );
-	if ( is_wp_error( $source ) || ! $is_plugin || ! get_option( 'ask_first_guard' ) ) {
+	if ( ! $is_plugin || ! get_option( 'ask_first_guard' ) ) {
+		return $source;
+	}
+	if ( is_wp_error( $source ) ) {
+		ask_first_not_installed( $source );
 		return $source;
 	}
 	$wanted = ask_first_unpacked( (string) $source, (array) $extra );
@@ -173,8 +178,22 @@ function ask_first_decide( $wanted ) {
 	if ( empty( $found['target'] ) && $wanted['installed'] ) {
 		return array( 'stop' => false, 'why' => "It still has $holes, but PHPatch doesn’t know of a better version." );
 	}
+	$stuck = '';
+	if ( ! empty( $found['target'] ) && $wanted['installed'] ) {
+		$mine = ask_first_plugins( 0 )[ $plugin ];
+		$no   = ask_first_misfit( $plugin, $found['target'], $mine['file'] );
+		if ( $no ) {
+			$stuck = ' This site can’t run that version. ' . $no;
+			$now   = ask_first_facts( $plugin, $mine['installed'] );
+			$had   = $now && 'vulnerable' === $now['verdict'] ? count( $now['vulns'] ) : 0;
+			// The site can't have the safe version yet, so a step that leaves fewer holes beats staying put.
+			if ( $count < $had ) {
+				return array( 'stop' => false, 'why' => sprintf( 'It still has %1$s, but %2$s has %3$d. This site can’t run %4$s, the lowest version with none. %5$s', $holes, $mine['installed'], $had, sanitize_text_field( $found['target'] ), $no ) );
+			}
+		}
+	}
 	$better = empty( $found['target'] ) ? 'PHPatch doesn’t know of a better version.' : 'The lowest version with none is ' . sanitize_text_field( $found['target'] ) . '.';
-	return array( 'stop' => true, 'why' => sprintf( 'Ask First stopped this. %1$s %2$s still has %3$s. %4$s', sanitize_text_field( $found['name'] ), $version, $holes, $better ) );
+	return array( 'stop' => true, 'why' => sprintf( 'Ask First stopped this. %1$s %2$s still has %3$s. %4$s', sanitize_text_field( $found['name'] ), $version, $holes, $better . $stuck ) );
 }
 
 const ASK_FIRST_KEEP = 100;
@@ -198,6 +217,19 @@ function ask_first_record( $wanted, $decision ) {
 		)
 	);
 	update_option( 'ask_first_record', array_slice( $record, 0, ASK_FIRST_KEEP ), false );
+	$GLOBALS['ask_first_open'] = ! $decision['stop'];
+}
+
+/** The guard allowed this install, but WordPress then refused it, for example because it needs a newer PHP. */
+function ask_first_not_installed( $error ) {
+	$record = (array) get_option( 'ask_first_record', array() );
+	if ( empty( $GLOBALS['ask_first_open'] ) || ! $record ) {
+		return;
+	}
+	$detail              = $error->get_error_data();
+	$record[0]['failed'] = true;
+	$record[0]['why']   .= ' WordPress didn’t install it. ' . trim( wp_strip_all_tags( is_string( $detail ) ? $detail : $error->get_error_message() ) );
+	update_option( 'ask_first_record', $record, false );
 }
 
 /** The record as the page shows it, with times in the site's own time zone. */
@@ -324,7 +356,7 @@ function ask_first_page() {
 				<tbody id="af-decisions"></tbody>
 			</table>
 			<p><button type="button" class="button" id="af-csv">Download as a spreadsheet (CSV)</button></p>
-			<p class="description">The newest 100 decisions, kept on this site only, in its own time zone. “Allowed” means the guard didn’t stop it. An administrator can change or delete this record, so it isn’t proof against one.</p>
+			<p class="description">The newest 100 decisions, kept on this site only, in its own time zone. “Allowed” means the guard didn’t stop it. “Not installed” means WordPress itself refused it after that. An administrator can change or delete this record, so it isn’t proof against one.</p>
 		</div>
 		<p class="description">
 			Vulnerability data: Wordfence Intelligence, © Defiant Inc.; CVE, © The MITRE Corporation.

@@ -37,12 +37,15 @@ What the guard does:
 | What is being installed | What happens |
 |---|---|
 | A version with a known hole, when a better one exists | Stopped |
+| The same, when this site can't run the better version (it needs a newer PHP, say) | Installed only if it has fewer known holes than the installed version. Otherwise stopped, with the reason |
 | A new plugin with a known hole, when no better version exists | Stopped |
 | An update with a known hole, when no better version exists | Installed, because stopping it would only keep the older version |
 | The version WordPress itself offers, when PHPatch doesn't answer | Installed, so our outage can't hold back a security fix |
 | Any other version, when PHPatch doesn't answer | Stopped, with the reason |
 
 The guard looks twice: before the download, when the address names the version, and again after unpacking, at the version written in the plugin's own files. So it also covers ZIP files uploaded by hand, addresses without a version, and packages that aren't what they claim to be.
+
+[This test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/stale-offer.json) shows it behind WordPress's own link: we made the update offer out of date on purpose, so "update now" offers 5.3.2.
 
 Why doesn't it ask the Update Desk? The desk is for agents that talk in a browser. WordPress also updates on its own, with no browser open, so the guard asks PHPatch Safe Version, where the desk gets its facts. Both give the same answer.
 
@@ -51,9 +54,9 @@ Limits:
 - It's off until an administrator turns it on, because the site then sends each plugin's name and version to PHPatch Safe Version. That includes private plugins. Anyone who can turn plugins off can turn it off.
 - It knows a plugin by its folder name, so a renamed folder isn't recognised. The record then says "Not checked".
 - It can't see files copied to the server over FTP or SSH.
+- It trusts the version written in the plugin's own files, as WordPress does.
+- It counts known holes. It doesn't compare how serious they are.
 - Answers are kept for ten minutes.
-
- [This test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/stale-offer.json) shows it behind WordPress's own link: we made the update offer out of date on purpose, so "update now" offers 5.3.2.
 
 ## Run it
 
