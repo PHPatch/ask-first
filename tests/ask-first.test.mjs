@@ -141,3 +141,13 @@ test("the count uses only the newest fix, and only holes public that day", () =>
   ]);
   assert.deepEqual(rows.map((r) => [r.version, r.openThatDay, r.openToday]), [["2.0", 1, 2], ["3.0", 0, 1], ["4.0", 0, 0]]);
 });
+
+test("a release that fixed several holes is dated by the first one", () => {
+  const to = (v) => [{ from: "*", fromInc: true, to: v, toInc: false }];
+  const [row] = fixes("x", [
+    { patched: ["2.0"], ranges: to("2.0"), published: "2026-04-14" },
+    { patched: ["2.0"], ranges: to("2.0"), published: "2026-11-17" },
+    { patched: ["3.0"], ranges: to("3.0"), published: "2026-11-04" },
+  ]);
+  assert.deepEqual([row.version, row.firstPublished, row.openThatDay, row.openToday], ["2.0", "2026-04-14", 0, 1]);
+});
