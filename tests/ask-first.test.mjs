@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fixes } from "../docs/count-fixes.mjs";
 import { AskFirst } from "../agency/js/ask-first.js";
 import { clientNamedIn } from "../agency/js/clients.js";
 import { Plans, newer } from "../agency/js/plans.js";
@@ -129,4 +130,14 @@ test("an approval bundled with another action runs nothing", async () => {
     const item = (action) => ({ action, origin: "https://agency.example", effect: "irreversible", arguments: {} });
     await assert.rejects(AssistantMount.review([item("approve_plan"), item("other")]), /Nothing ran/);
   } finally { delete globalThis.document; }
+});
+
+test("the count uses only the newest fix, and only holes public that day", () => {
+  const to = (v) => [{ from: "*", fromInc: true, to: v, toInc: false }];
+  const rows = fixes("x", [
+    { patched: ["1.9", "2.0"], ranges: [{ from: "*", fromInc: true, to: "1.9", toInc: false }, { from: "1.10", fromInc: true, to: "2.0", toInc: false }], published: "2026-02-01" },
+    { patched: ["3.0"], ranges: to("3.0"), published: "2026-01-01" },
+    { patched: ["4.0"], ranges: to("4.0"), published: "2026-05-01" },
+  ]);
+  assert.deepEqual(rows.map((r) => [r.version, r.openThatDay, r.openToday]), [["2.0", 1, 2], ["3.0", 0, 1], ["4.0", 0, 0]]);
 });
