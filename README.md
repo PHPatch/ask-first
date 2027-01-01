@@ -23,7 +23,7 @@ The desk also answers sites that aren't part of this project: see [a call from a
 2. Try to get around it: press **Install without asking**. WordPress itself still refuses, and the refusal appears in the record at the bottom of the page.
 3. Press **Find safe versions**, then **Check and update**. WordPress installs them, and its own Plugins page shows the new versions.
 
-[This second test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/older-php.json) runs an older PHP. Press **Find safe versions** there, and the page says that the site can't run the safe Contact Form 7 until its PHP is updated.
+[This second test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/older-php.json) runs an older PHP. Press **Find safe versions** there, and the page says that the site can't run the safe Contact Form 7 until its PHP is updated. It then suggests the best version the site can run, and asks before it installs one that still has known holes.
 
 It's a demo plugin, and it has two checks:
 
@@ -37,7 +37,7 @@ What the guard does:
 | What is being installed | What happens |
 |---|---|
 | A version with a known hole, when a better one exists | Stopped |
-| The same, when this site can't run the better version (it needs a newer PHP, say) | Installed only if it has fewer known holes than the installed version. Otherwise stopped, with the reason |
+| The same, when this site can't run the better version (it needs a newer PHP, say) | Installed only if it's as good as the best version this site can run: the fewest known holes, and none more serious than it has now. Otherwise stopped, and the reason names that version |
 | A new plugin with a known hole, when no better version exists | Stopped |
 | An update with a known hole, when no better version exists | Installed, because stopping it would only keep the older version |
 | The version WordPress itself offers, when PHPatch doesn't answer | Installed, so our outage can't hold back a security fix |
@@ -55,7 +55,7 @@ Limits:
 - It knows a plugin by its folder name, so a renamed folder isn't recognised. The record then says "Not checked".
 - It can't see files copied to the server over FTP or SSH.
 - It trusts the version written in the plugin's own files, as WordPress does.
-- It counts known holes. It doesn't compare how serious they are.
+- It finds the best version a site can run only for plugins on WordPress.org.
 - Answers are kept for ten minutes.
 
 ## Run it

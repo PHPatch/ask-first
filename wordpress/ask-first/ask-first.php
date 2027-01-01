@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ask First
  * Description: Checks a plugin version with PHPatch's Update Desk before this site updates to it. A demo for the Open Agentic Web Challenge.
- * Version: 0.6.0
+ * Version: 0.7.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: PHPatch
@@ -125,7 +125,7 @@ function ask_first_wanted( $package, $extra ) {
 /** What PHPatch knows about one version, or null without an answer. Answers are kept for ten minutes. */
 function ask_first_facts( $plugin, $version ) {
 	global $ask_first_down;
-	$key   = 'ask_first_' . md5( "$plugin $version" );
+	$key   = 'ask_first_facts_' . md5( "$plugin $version" );
 	$found = get_transient( $key );
 	if ( is_array( $found ) ) {
 		return $found;
@@ -134,23 +134,107 @@ function ask_first_facts( $plugin, $version ) {
 	if ( (int) $ask_first_down > time() - 30 ) {
 		return null;
 	}
+	$found = ask_first_ask( "$plugin $version" )[0] ?? null;
+	if ( ! $found ) {
+		$ask_first_down = time();
+		return null;
+	}
+	set_transient( $key, $found, 10 * MINUTE_IN_SECONDS );
+	return $found;
+}
+
+/** PHPatch's answer for a list, one plugin and version per line, cut down to what the guard uses. */
+function ask_first_ask( $list ) {
 	$answer = wp_remote_post(
 		ASK_FIRST_CHECKER,
 		array(
 			'timeout' => 10,
 			'headers' => array( 'Content-Type' => 'application/json' ),
-			'body'    => wp_json_encode( array( 'list' => "$plugin $version" ) ),
+			'body'    => wp_json_encode( array( 'list' => $list ) ),
 		)
 	);
 	$data   = is_wp_error( $answer ) ? null : json_decode( wp_remote_retrieve_body( $answer ), true );
-	$found  = $data['results'][0] ?? null;
-	if ( ! is_array( $found ) || empty( $found['verdict'] ) || ! is_array( $found['vulns'] ?? null ) ) {
-		$ask_first_down = time();
+	$found  = array();
+	foreach ( (array) ( $data['results'] ?? array() ) as $one ) {
+		if ( is_array( $one ) && ! empty( $one['verdict'] ) && is_array( $one['vulns'] ?? null ) ) {
+			$found[] = array(
+				'verdict' => $one['verdict'],
+				'version' => (string) ( $one['version'] ?? '' ),
+				'name'    => $one['name'] ?? '',
+				'holes'   => count( $one['vulns'] ),
+				'worst'   => $one['vulns'] ? max( array_map( 'floatval', array_column( $one['vulns'], 'score' ) ?: array( 0 ) ) ) : 0,
+				'target'  => $one['target'] ?? null,
+			);
+		}
+	}
+	return $found;
+}
+
+/**
+ * For a plugin whose safe version this site can't run: the version it can run with the fewest known holes.
+ * It has to have fewer than the installed version, and none more serious than that version's worst.
+ * Null when the site can run the safe version, or WordPress.org doesn't say. 'version' is '' when none qualifies or there's no answer.
+ */
+function ask_first_best( $plugin, $target = '' ) {
+	$mine = ask_first_plugins( 0 )[ $plugin ] ?? null;
+	if ( $mine && ! $target ) {
+		$target = ask_first_facts( $plugin, $mine['installed'] )['target'] ?? '';
+	}
+	if ( ! $mine || ! $target ) {
 		return null;
 	}
-	$found = array( 'verdict' => $found['verdict'], 'name' => $found['name'] ?? $plugin, 'vulns' => array_fill( 0, count( $found['vulns'] ), 1 ), 'target' => $found['target'] ?? null );
-	set_transient( $key, $found, 10 * MINUTE_IN_SECONDS );
-	return $found;
+	$key  = 'ask_first_best_' . md5( $plugin . ' ' . $mine['installed'] . ' ' . $target . ' ' . PHP_VERSION . ' ' . get_bloginfo( 'version' ) );
+	$best = get_transient( $key );
+	if ( is_array( $best ) ) {
+		return $best;
+	}
+	$no = ask_first_misfit( $plugin, $target, $mine['file'] );
+	if ( ! $no ) {
+		return null;
+	}
+	$best = array( 'version' => '', 'holes' => 0, 'worst' => 0, 'had' => 0, 'limit' => 0, 'target' => $target, 'misfit' => $no );
+	$now  = ask_first_facts( $plugin, $mine['installed'] );
+	if ( ! $now ) {
+		return $best;
+	}
+	$best['had']   = $now['holes'];
+	$best['limit'] = $now['worst'];
+	require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+	$info = plugins_api( 'plugin_information', array( 'slug' => $plugin, 'fields' => array( 'versions' => true, 'sections' => false, 'reviews' => false ) ) );
+	$all  = array_filter(
+		is_wp_error( $info ) ? array() : array_map( 'strval', array_keys( (array) ( $info->versions ?? array() ) ) ),
+		function ( $v ) use ( $mine ) {
+			return preg_match( '/^\d+(\.\d+)*$/', $v ) && version_compare( $v, $mine['installed'], '>' );
+		}
+	);
+	usort( $all, 'version_compare' );
+	// The checker takes up to 200 at a time.
+	$rated = $all ? ask_first_ask( implode( "\n", array_map( function ( $v ) use ( $plugin ) { return "$plugin $v"; }, array_slice( $all, -200 ) ) ) ) : array();
+	if ( ! $rated ) {
+		return $best;
+	}
+	$groups = array();
+	foreach ( $rated as $one ) {
+		if ( in_array( $one['verdict'], array( 'vulnerable', 'clear', 'minor' ), true ) && $one['holes'] < $now['holes'] && $one['worst'] <= $now['worst'] ) {
+			$groups[ sprintf( '%05d %05.1f', $one['holes'], $one['worst'] ) ][] = $one;
+		}
+	}
+	ksort( $groups );
+	foreach ( array_slice( $groups, 0, 8 ) as $same ) {
+		// What a plugin needs goes up over time, so the lowest of several equal versions is the likeliest to run.
+		usort( $same, function ( $a, $b ) { return version_compare( $a['version'], $b['version'] ); } );
+		if ( '' === ask_first_misfit( $plugin, $same[0]['version'], $mine['file'] ) ) {
+			$best = array_merge( $best, array_intersect_key( $same[0], array( 'version' => 1, 'holes' => 1, 'worst' => 1 ) ) );
+			break;
+		}
+	}
+	set_transient( $key, $best, 10 * MINUTE_IN_SECONDS );
+	return $best;
+}
+
+/** "1 known hole", "2 known holes". */
+function ask_first_holes( $count ) {
+	return $count . ' known ' . ( 1 === $count ? 'hole' : 'holes' );
 }
 
 /** Whether to stop this version, and why. The reason is kept in the record either way. */
@@ -172,25 +256,20 @@ function ask_first_decide( $wanted ) {
 		);
 		return array( 'stop' => false, 'why' => $notes[ $found['verdict'] ] ?? 'Not checked: PHPatch has no data on this plugin or version.' );
 	}
-	$count = count( $found['vulns'] );
-	$holes = $count . ' known ' . ( 1 === $count ? 'hole' : 'holes' );
+	$count = $found['holes'];
+	$holes = ask_first_holes( $count );
 	// With no better version, refusing an update would only keep the older one in place.
 	if ( empty( $found['target'] ) && $wanted['installed'] ) {
 		return array( 'stop' => false, 'why' => "It still has $holes, but PHPatch doesn’t know of a better version." );
 	}
 	$stuck = '';
-	if ( ! empty( $found['target'] ) && $wanted['installed'] ) {
-		$mine = ask_first_plugins( 0 )[ $plugin ];
-		$no   = ask_first_misfit( $plugin, $found['target'], $mine['file'] );
-		if ( $no ) {
-			$stuck = ' This site can’t run that version. ' . $no;
-			$now   = ask_first_facts( $plugin, $mine['installed'] );
-			$had   = $now && 'vulnerable' === $now['verdict'] ? count( $now['vulns'] ) : 0;
-			// The site can't have the safe version yet, so a step that leaves fewer holes beats staying put.
-			if ( $count < $had ) {
-				return array( 'stop' => false, 'why' => sprintf( 'It still has %1$s, but %2$s has %3$d. This site can’t run %4$s, the lowest version with none. %5$s', $holes, $mine['installed'], $had, sanitize_text_field( $found['target'] ), $no ) );
-			}
+	$best  = ! empty( $found['target'] ) && $wanted['installed'] ? ask_first_best( $plugin, $found['target'] ) : null;
+	if ( $best ) {
+		// The site can't have the safe version yet, so the best one it can run beats staying put.
+		if ( $best['version'] && $found['worst'] <= $best['limit'] && array( $count, $found['worst'] ) <= array( $best['holes'], $best['worst'] ) ) {
+			return array( 'stop' => false, 'why' => sprintf( 'It still has %1$s, but %2$s has %3$d. This site can’t run %4$s, the lowest version with none. %5$s', $holes, ask_first_plugins( 0 )[ $plugin ]['installed'], $best['had'], sanitize_text_field( $best['target'] ), $best['misfit'] ) );
 		}
+		$stuck = ' This site can’t run that version. ' . $best['misfit'] . ( $best['version'] ? ' The best one it can run is ' . $best['version'] . ', with ' . ask_first_holes( $best['holes'] ) . '.' : '' );
 	}
 	$better = empty( $found['target'] ) ? 'PHPatch doesn’t know of a better version.' : 'The lowest version with none is ' . sanitize_text_field( $found['target'] ) . '.';
 	return array( 'stop' => true, 'why' => sprintf( 'Ask First stopped this. %1$s %2$s still has %3$s. %4$s', sanitize_text_field( $found['name'] ), $version, $holes, $better . $stuck ) );
@@ -431,6 +510,19 @@ add_action(
 			wp_send_json_error( 'That plugin or version can’t be used.', 400 );
 		}
 		wp_send_json_success( array( 'misfit' => ask_first_misfit( $slug, $version, $plugins[ $slug ]['file'] ) ) );
+	}
+);
+
+/** The best version this site can run when it can't run the safe one. Only with the guard on, because it asks PHPatch from the server. */
+add_action(
+	'wp_ajax_ask_first_best',
+	function () {
+		check_ajax_referer( 'ask_first_update' );
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			wp_send_json_error( 'You can’t update plugins on this site.', 403 );
+		}
+		$best = get_option( 'ask_first_guard' ) ? ask_first_best( sanitize_key( wp_unslash( $_POST['plugin'] ?? '' ) ) ) : null;
+		wp_send_json_success( $best && $best['version'] ? $best : null );
 	}
 );
 

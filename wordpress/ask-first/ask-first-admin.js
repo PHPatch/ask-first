@@ -18,19 +18,35 @@ for (const p of s.plugins) {
 
 function say(text, cls = "") { Object.assign($("af-status"), { textContent: text, className: cls }); }
 
-/** Shows the person where the list goes, and exactly what is in it. */
-function askPerson({ origin, plugins }) {
+/** A card the person has to answer. Resolves to true only for the first button. */
+function card({ title, text, items, yes: yesText, no: noText }) {
   return new Promise((resolve) => {
-    const d = el("dialog", "", "af-card"), list = el("ul"), yes = el("button", "Send this list", "button button-primary"), no = el("button", "Don’t send", "button");
-    list.append(...plugins.map((p) => el("li", `${p.plugin} ${p.version}`)));
+    const d = el("dialog", "", "af-card"), list = el("ul"), yes = el("button", yesText, "button button-primary"), no = el("button", noText, "button");
+    list.append(...items.map((i) => el("li", i)));
     yes.onclick = () => d.close("yes");
     no.onclick = () => d.close("no");
     d.onclose = () => { d.remove(); resolve(d.returnValue === "yes"); };
-    d.append(el("h2", "Ask PHPatch’s Update Desk?"), el("p", `This page will send these plugin names and versions to ${origin}. Later checks on this page go there without asking again.`), list, yes, " ", no);
+    d.append(el("h2", title), el("p", text), list, yes, " ", no);
     document.body.append(d);
     d.showModal();
   });
 }
+
+/** Shows the person where the list goes, and exactly what is in it. */
+function askPerson({ origin, plugins }) {
+  return card({
+    title: "Ask PHPatch’s Update Desk?",
+    text: `This page will send these plugin names and versions to ${origin}. Later checks on this page go there without asking again.`,
+    items: plugins.map((p) => `${p.plugin} ${p.version}`),
+    yes: "Send this list",
+    no: "Don’t send",
+  });
+}
+
+const holes = (n) => `${n} known ${n === 1 ? "hole" : "holes"}`;
+
+/** The best version this site can run when it can't run the safe one, or null. The server works it out. */
+const bestFor = (plugin) => ($("af-guard").checked ? ask("ask_first_best", { plugin }).catch(() => null) : null);
 
 /** One request to this site's own WordPress. */
 async function ask(action, fields = {}) {
@@ -82,16 +98,18 @@ $("af-find").onclick = () => busy(async () => {
   const answer = await gate.facts([...rows.values()].map((r) => ({ plugin: r.plugin, version: r.installed.textContent })));
   if (!answer.ok) return say(answer.reason, "bad");
   say("Checking that this site can run them…");
-  let cannot = 0;
+  let cannot = 0, filled = 0;
   await Promise.all(answer.checked.map(async (c) => {
     const row = rows.get(c.plugin);
     if (!row) return;
     const no = c.updateTo ? await misfit({ plugin: c.plugin, version: c.updateTo }) : "";
+    const best = no ? await bestFor(c.plugin) : null;
     if (no) cannot++;
-    row.input.value = no ? "" : c.updateTo ?? "";
-    row.says.textContent = [c.advice, no && `This site can’t run ${c.updateTo}. ${no}`, no === null && "WordPress.org didn’t say what it needs, so WordPress will check when it installs."].filter(Boolean).join(" ");
+    if (best) filled++;
+    row.input.value = no ? best?.version ?? "" : c.updateTo ?? "";
+    row.says.textContent = [c.advice, no && `This site can’t run ${c.updateTo}. ${no}`, best && `The best it can run is ${best.version}: ${holes(best.holes)} instead of ${best.had}.`, no === null && "WordPress.org didn’t say what it needs, so WordPress will check when it installs."].filter(Boolean).join(" ");
   }));
-  if (cannot) return say(`${cannot} safe ${cannot === 1 ? "version" : "versions"} can’t run on this site yet. Ask your host to update it first.${$("af-guard").checked ? " Until then, the guard lets through a version with fewer known holes than the installed one." : ""}`, "bad");
+  if (cannot) return say(`${cannot} safe ${cannot === 1 ? "version" : "versions"} can’t run on this site yet. Ask your host to update it.${filled ? " Until then, the best version it can run is filled in." : ""}`, "bad");
   say(`Safe versions filled in. Data from ${answer.dataFrom}.`, "good");
 });
 
@@ -116,7 +134,17 @@ $("af-update").onclick = () => busy(async () => {
   const wanted = typed();
   if (!wanted.length) return say("Type a version, or press “Find safe versions”.", "bad");
   say("Checking each version with PHPatch…");
-  const answer = await gate.check(wanted);
+  let answer = await gate.check(wanted);
+  // A version with holes passes only as the best one this site can run, and only if the person agrees.
+  const forNow = [];
+  if (answer.refused) {
+    for (const w of wanted) {
+      const best = await bestFor(w.plugin);
+      if (best?.version === w.version) forNow.push({ ...w, ...best, name: rows.get(w.plugin).name });
+    }
+    const rest = wanted.filter((w) => !forNow.some((f) => f.plugin === w.plugin));
+    if (forNow.length) answer = rest.length ? await gate.check(rest) : { ok: true };
+  }
   if (!answer.ok) return say(`Not updated. ${answer.reason}`, "bad");
   // Every version has to run here before any of them is installed.
   say("Checking that this site can run them…");
@@ -124,7 +152,15 @@ $("af-update").onclick = () => busy(async () => {
     const no = await misfit(w);
     if (no) return say(`Nothing was updated. This site can’t run ${rows.get(w.plugin).name} ${w.version}. ${no}`, "bad");
   }
+  if (forNow.length && !(await card({
+    title: "Install a version that still has known holes?",
+    text: "This site can’t run the safe version yet. This is the best one it can run, and it has fewer holes than the one installed now.",
+    items: forNow.map((f) => `${f.name} ${f.version}: ${holes(f.holes)} instead of ${f.had}. ${f.target} has none. ${f.misfit}`),
+    yes: "Install for now",
+    no: "Cancel",
+  }))) return say("Nothing was updated.");
   if (!(await install(wanted))) return;
+  if (forNow.length) return say(`Updated. ${forNow.map((f) => `${f.name} ${f.version} still has ${holes(f.holes)}.`).join(" ")} Ask your host to update this site, then update again.`, "bad");
   say(`Updated. PHPatch knows of no hole in these versions (data from ${answer.dataFrom}).`, "good");
 });
 

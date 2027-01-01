@@ -23,12 +23,13 @@ function get_plugin_data( $f ) { $h = file_get_contents( $f ); $g = function ( $
 function wp_get_current_user() { return (object) array( 'user_login' => 'sam' ); }
 function wp_doing_cron() { return false; }
 function update_option( $n, $v ) { if ( 'ask_first_record' === $n ) { $GLOBALS['t']['record'] = $v; } }
-function wp_remote_get( $url ) { $GLOBALS['t']['read'] = $url; return $GLOBALS['t']['file']; }
+function wp_remote_get( $url ) { $GLOBALS['t']['read'] = $url; $f = $GLOBALS['t']['file']; return is_callable( $f ) ? $f( $url ) : $f; }
 function wp_remote_retrieve_response_code( $a ) { return $a['code']; }
 function is_php_version_compatible( $v ) { return '' === $v || version_compare( PHP_VERSION, $v, '>=' ); }
 function is_wp_version_compatible( $v ) { return '' === $v || version_compare( '7.2', $v, '>=' ); }
 function get_bloginfo() { return '7.2'; }
 function wp_strip_all_tags( $x ) { return strip_tags( $x ); }
+function plugins_api() { return (object) array( 'versions' => array_fill_keys( $GLOBALS['t']['versions'] ?? array(), 'x' ) ); }
 function wp_json_encode( $x ) { return json_encode( $x ); }
 function sanitize_text_field( $x ) { return trim( strip_tags( $x ) ); }
 function wp_remote_retrieve_body( $a ) { return $a['body']; }
@@ -85,18 +86,39 @@ $same( 'It needs WordPress 8.0 (this site runs 7.2).', $head( '7.4', '8.0' ), 'a
 $same( null, $head( '7.4', '6.0', 404 ), 'no answer is not a yes' );
 // The safe version needs a PHP this site doesn't have.
 $head( '99.1', '6.0' );
-$holes = function ( $asked, $now = 7 ) use ( $says ) { return function ( $q ) use ( $says, $asked, $now ) { return $says( 'vulnerable', 'contact-form-7 5.3.1' === $q ? $now : $asked, '6.2.5' ); }; };
-$same( false, $try( $holes( 2 ) ), 'then a step with fewer holes goes through' );
+// Known holes and the worst score, by version. 6.2.5 is clean but needs PHP 99.1, as does 6.1.6.
+$known = array( '5.3.1' => array( 7, 9.8 ), '5.3.2' => array( 6, 9.8 ), '5.8.7' => array( 5, 7.0 ), '6.1.4' => array( 2, 6.1 ), '6.1.5' => array( 2, 6.1 ), '6.1.6' => array( 1, 5.0 ), '6.2.5' => array( 0, 0 ) );
+$site  = function ( $known ) {
+	return function ( $list ) use ( $known ) {
+		$rows = array();
+		foreach ( explode( "\n", $list ) as $line ) {
+			list( , $v ) = explode( ' ', $line );
+			$rows[]      = array( 'verdict' => $known[ $v ][0] ? 'vulnerable' : 'clear', 'version' => $v, 'name' => 'Contact Form 7', 'vulns' => array_fill( 0, $known[ $v ][0], array( 'score' => $known[ $v ][1] ) ), 'target' => $known[ $v ][0] ? '6.2.5' : null );
+		}
+		return array( 'body' => json_encode( array( 'results' => $rows ) ) );
+	};
+};
+$zip = function ( $v ) { return "https://downloads.wordpress.org/plugin/contact-form-7.$v.zip"; };
+$GLOBALS['t']['versions'] = array( '5.3.1', '5.3.2', '5.8.7', '6.1.4', '6.1.5', '6.1.6', '6.2-rc', '6.2.5', 'trunk' );
+$GLOBALS['t']['file']     = function ( $url ) { $php = preg_match( '#tags/6\.(1\.6|2)#', $url ) ? '99.1' : '7.4'; return array( 'code' => 200, 'body' => "<?php\n/*\n * Plugin Name: X\n * Requires PHP: $php\n */" ); };
+$same( false, $try( $site( $known ), $zip( '6.1.4' ) ), 'then the best version the site can run goes through' );
 $same( 0, strpos( $GLOBALS['t']['record'][0]['why'], 'It still has 2 known holes, but 5.3.1 has 7. This site can’t run 6.2.5, the lowest version with none. It needs PHP 99.1' ), 'and the record says why' );
-$same( true, false !== strpos( $try( $holes( 7 ) ), 'The lowest version with none is 6.2.5. This site can’t run that version. It needs PHP 99.1' ), 'one with as many holes is still stopped, and says what to do' );
+$same( false, $try( $site( $known ), $zip( '6.1.5' ) ), 'so does another that is just as good' );
+$same( true, false !== strpos( $try( $site( $known ), $zip( '5.3.2' ) ), 'The best one it can run is 6.1.4, with 2 known holes.' ), 'one with fewer holes, but not the fewest, is stopped and told the best' );
+$same( '6.1.4', ask_first_best( 'contact-form-7' )['version'], 'the page suggests the same one' );
+$worse = array( '6.1.4' => array( 2, 10 ), '6.1.5' => array( 2, 10 ) ) + $known;
+$same( true, false !== strpos( $try( $site( $worse ), $zip( '6.1.5' ) ), 'The best one it can run is 5.8.7' ), 'fewer holes do not make up for a more serious one' );
+$GLOBALS['t']['versions'] = array();
+$same( true, false !== strpos( $try( $site( $known ), $zip( '6.1.5' ) ), 'stopped this' ), 'without a list of versions, the version is stopped' );
+$same( false, strpos( $try( $site( $known ), $zip( '6.1.5' ) ), 'best one' ), 'and no version is made up' );
 $head( '7.4', '6.0' );
-$same( true, false !== strpos( $try( $holes( 2 ) ), 'stopped this' ), 'a site that can run the safe version is still held to it' );
+$same( true, false !== strpos( $try( $site( $known ), $zip( '6.1.5' ) ), 'stopped this' ), 'a site that can run the safe version is still held to it' );
 $head( '7.4', '6.0', 404 );
-$same( true, false !== strpos( $try( $holes( 2 ) ), 'stopped this' ), 'and so is one where WordPress.org did not say' );
+$same( true, false !== strpos( $try( $site( $known ), $zip( '6.1.5' ) ), 'stopped this' ), 'and so is one where WordPress.org did not say' );
 $try( $says( 'clear' ) );
 ask_first_guard_files( new WP_Error( 'x', 'The package could not be installed.', 'It requires PHP 99.1.' ), '', null, array( 'type' => 'plugin' ) );
 $same( array( true, 'PHPatch knows of no hole in this version. WordPress didn’t install it. It requires PHP 99.1.' ), array( $GLOBALS['t']['record'][0]['failed'], $GLOBALS['t']['record'][0]['why'] ), 'the record says so when WordPress refuses an allowed version' );
-$try( $holes( 7 ) );
+$try( $says( 'vulnerable', 6, '6.2.5' ) );
 ask_first_guard_files( new WP_Error( 'x', 'No.' ), '', null, array( 'type' => 'plugin' ) );
 $same( false, isset( $GLOBALS['t']['record'][0]['failed'] ), 'a stopped one keeps its own reason' );
 // The second look, at the unpacked files.
