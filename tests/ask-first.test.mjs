@@ -55,6 +55,13 @@ test("a version with a hole, an unknown plugin or no answer never passes", async
   assert.equal((await gate({ ask: async () => { throw new Error("timeout"); } }).check([{ plugin: "a", version: "1" }])).ok, false);
 });
 
+test("two answers for one plugin: the worse one counts, in either order", async () => {
+  const good = { plugin: "a", installed: "1", status: "nothing_known" };
+  const bad = { plugin: "a", name: "A", installed: "1", status: "update", knownHoles: 1, updateTo: "2" };
+  for (const checked of [[good, bad], [bad, good]])
+    assert.match((await gate({ ask: async () => ({ ok: true, checked, dataFrom: "x" }) }).check([{ plugin: "a", version: "1" }])).reason, /still has 1 known hole\./);
+});
+
 test("the plan keeps the agency's rules", async () => {
   const p = new Plans(gate());
   const bad = await p.plan("bakery", [{ plugin: "redirection", version: "5.8.1" }, { plugin: "wp-rocket", version: "3.24.2" }]);

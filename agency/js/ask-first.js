@@ -42,7 +42,9 @@ export class AskFirst {
     const answer = await this.facts(plugins);
     if (!answer.ok) return answer;
     const refused = plugins.flatMap(({ plugin, version }) => {
-      const found = answer.checked.find((c) => c.plugin === plugin && c.installed === version);
+      // If the desk answers twice for one plugin, the worse answer counts.
+      const same = answer.checked.filter((c) => c.plugin === plugin && c.installed === version);
+      const found = same.find((c) => c.status !== "nothing_known") ?? same[0];
       if (found?.status === "nothing_known") return [];
       if (!found) return [`${plugin} ${version}: PHPatch gave no answer for it.`];
       const instead = found.updateTo ? ` The lowest version with none is ${found.updateTo}.` : "";
