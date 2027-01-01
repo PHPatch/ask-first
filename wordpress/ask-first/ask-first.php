@@ -120,7 +120,7 @@ function ask_first_record( $wanted, $decision ) {
 			'from'    => $plugins[ $wanted['plugin'] ]['installed'] ?? '',
 			'version' => $wanted['version'],
 			'stopped' => $decision['stop'],
-			'why'     => $decision['why'],
+			'why'     => str_replace( 'Ask First stopped this. ', '', $decision['why'] ),
 			'by'      => $by,
 		)
 	);
@@ -131,7 +131,7 @@ function ask_first_record( $wanted, $decision ) {
 function ask_first_read_record() {
 	return array_map(
 		function ( $row ) {
-			$row['when'] = wp_date( 'M j, Y, g:i A T', $row['when'] );
+			$row['when'] = wp_date( 'M j, Y, g:i A', $row['when'] );
 			return $row;
 		},
 		array_values( (array) get_option( 'ask_first_record', array() ) )
@@ -231,7 +231,7 @@ function ask_first_page() {
 				<tbody id="af-decisions"></tbody>
 			</table>
 			<p><button type="button" class="button" id="af-csv">Download as a spreadsheet (CSV)</button></p>
-			<p class="description">The newest 100 decisions, kept on this site only. “Allowed” means the guard didn’t stop it. An administrator can change or delete this record, so it isn’t proof against one.</p>
+			<p class="description">The newest 100 decisions, kept on this site only, in its own time zone. “Allowed” means the guard didn’t stop it. An administrator can change or delete this record, so it isn’t proof against one.</p>
 		</div>
 		<p class="description">
 			Vulnerability data: Wordfence Intelligence, © Defiant Inc.; CVE, © The MITRE Corporation.

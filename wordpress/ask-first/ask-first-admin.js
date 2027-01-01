@@ -46,6 +46,7 @@ let record = s.record;
 function showRecord(rows) {
   record = rows;
   $("af-record").hidden = !rows.length && !$("af-guard").checked;
+  $("af-csv").hidden = !rows.length;
   const empty = el("tr"), cell = el("td", "Nothing yet.");
   cell.colSpan = 6;
   empty.append(cell);

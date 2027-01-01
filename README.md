@@ -20,14 +20,17 @@ The desk also answers sites that aren't part of this project: see [a call from a
 [Open the test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/blueprint.json). It runs in your browser on WordPress Playground, WordPress's own test environment, and needs no account or AI key. It takes up to a minute to start. Contact Form 7 5.3.1 and Redirection 5.0 are installed, both out of date.
 
 1. Press **Check and update**, then **Send this list**. Contact Form 7 5.3.2 is refused, because it still has known holes.
-2. Press **Find safe versions**, then **Check and update**. WordPress installs them, and its own Plugins page shows the new versions.
+2. Try to get around it: press **Install without asking**. WordPress itself still refuses, and the refusal appears in the record at the bottom of the page.
+3. Press **Find safe versions**, then **Check and update**. WordPress installs them, and its own Plugins page shows the new versions.
 
-3. To get around the page, type `5.3.2` again and press **Install without asking**. WordPress itself refuses it.
+[This second test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/older-php.json) runs an older PHP. Press **Find safe versions** there, and the page says that the site can't run the safe Contact Form 7 until its PHP is updated.
 
 It's a demo plugin, and it has two checks:
 
-- **The page** asks the Update Desk through the agentic web bridge, in the administrator's browser.
+- **The page** asks the Update Desk through the agentic web bridge, in the administrator's browser. Before it installs anything, it also reads from WordPress.org which PHP and WordPress each version needs, and says so if this site is too old. If WordPress.org doesn't say, WordPress checks during the install.
 - **The guard** runs on the server, inside WordPress's own updater. It covers a script or AI agent that asks for a specific version, "update now", and bulk and automatic updates.
+
+The page lists the guard's newest 100 decisions: what was stopped or allowed, when, why and who asked. An agency can download the list and show it to a client. The list stays on the site. It's a plain log that an administrator can change, not a signed proof.
 
 What the guard does:
 
