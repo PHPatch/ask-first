@@ -22,7 +22,14 @@ The desk also answers sites that aren't part of this project: see [a call from a
 1. Press **Check and update**, then **Send this list**. Contact Form 7 5.3.2 is refused, because it still has known holes.
 2. Press **Find safe versions**, then **Check and update**. WordPress installs them, and its own Plugins page shows the new versions.
 
-It's a demo plugin. The check runs in the administrator's browser, and WordPress's own "update now" link still works without it.
+3. To get around the page, type `5.3.2` again and press **Install without asking**. WordPress itself refuses it.
+
+It's a demo plugin, and it has two checks:
+
+- **The page** asks the Update Desk through the agentic web bridge, in the administrator's browser.
+- **The guard** runs on the server, inside WordPress's own updater. It covers "update now", bulk and automatic updates, and other code that uses that updater. It stops a version that has a known hole when a better one exists. When there's no better version, it lets the update through. If PHPatch doesn't answer, it stops the update and says so.
+
+The guard is off until an administrator turns it on, because the site then sends each updated plugin's name and version to PHPatch Safe Version, where the desk gets its facts. It doesn't check ZIP files uploaded by hand, and anyone who can turn plugins off can turn it off. [This test site](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/PHPatch/ask-first/main/wordpress/test/stale-offer.json) shows it behind WordPress's own link: we made the update offer out of date on purpose, so "update now" offers 5.3.2.
 
 ## Run it
 
