@@ -56,6 +56,7 @@ Limits:
 - It can't see files copied to the server over FTP or SSH.
 - It trusts the version written in the plugin's own files, as WordPress does.
 - It finds the best version a site can run only for plugins on WordPress.org.
+- Only this page asks a person before it installs that best version. A script or an uploaded ZIP can install it without asking, and the record says how many holes are left.
 - Answers are kept for ten minutes.
 
 ## Run it
